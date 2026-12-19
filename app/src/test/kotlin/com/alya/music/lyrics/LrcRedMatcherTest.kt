@@ -22,7 +22,7 @@ class LrcRedMatcherTest {
             title = "Blue Sky",
             artist = "Example Artist",
             album = null,
-            durationMs = 218_000,
+            durationSeconds = 218,
         )
 
         assertEquals("USABC2400002", result?.isrc)
@@ -39,7 +39,7 @@ class LrcRedMatcherTest {
             title = "Blue Sky",
             artist = "Example Artist",
             album = null,
-            durationMs = 218_000,
+            durationSeconds = 218,
         )
 
         assertNull(result)
