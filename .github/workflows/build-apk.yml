@@ -23,6 +23,20 @@ on:
           - gms
           - izzy
           - all
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'betterlyrics/**'
+      - 'innertube/**'
+      - '*.gradle.kts'
+      - '**/*.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradle.properties'
+      - '.github/workflows/build-apk.yml'
   push:
     branches:
       - main
@@ -138,6 +152,10 @@ jobs:
 
           printf 'Building tasks: %s\n' "${tasks[*]}"
           ./gradlew --no-daemon --stacktrace "${tasks[@]}"
+
+      - name: Run debug unit tests
+        if: ${{ github.event_name == 'pull_request' }}
+        run: ./gradlew --no-daemon --stacktrace :app:testFossDebugUnitTest
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
