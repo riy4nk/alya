@@ -95,8 +95,8 @@ fun FestivalLogoArt(
                     halloween(t)
                 }
                 Festival.CHRISTMAS -> {
+                    // Keep the Alya logo neutral; no Christmas-specific headwear.
                     image(logo)
-                    santaHat(t)
                 }
                 Festival.NEW_YEAR -> {
                     image(logo)
