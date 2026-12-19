@@ -350,7 +350,7 @@
     <string name="update_check_latest">You have the newest version</string>
     <string name="update_check_available">%1$s is out. Tap to get it</string>
     <string name="update_check_failed">Could not check. Tap to try again</string>
-    <string name="developer_bio">Saya membangun Alya secara mandiri dan terbuka. Aplikasi ini berawal dari keinginan membuat pemutar musik dengan pengalaman yang saya bayangkan. Pengembangan Alya terus mengikuti masukan komunitas, terutama laporan tentang hal yang perlu diperbaiki dan fitur yang masih dibutuhkan.</string>
+    <string name="developer_bio">I build Alya independently and in the open. It began with my idea of how a music player should feel. Alya continues to evolve through community feedback, especially reports about what needs fixing and what is missing.</string>
     <string name="developer_github">GitHub</string>
     <string name="developer_github_url" translatable="false">https://github.com/riy4nk</string>
     <string name="alya_repo_url" translatable="false">https://github.com/riy4nk/alya</string>
