@@ -79,6 +79,18 @@ fun ChangelogScreen(
         releases = bundled
         isLoading = bundled.isEmpty()
 
+        // Add older published releases when GitHub (or the configured backup)
+        // is reachable. The bundled notes remain available offline.
+        Updater.getAllReleases().onSuccess { allReleases ->
+            val extra = allReleases.filter { release ->
+                (!release.isPrerelease || betaUpdates) &&
+                    Updater.compareVersions(BuildConfig.VERSION_NAME, release.tagName) >= 0 &&
+                    bundled.none { it.tagName == release.tagName }
+            }
+            releases = (bundled + extra).sortedWith { a, b ->
+                Updater.compareVersions(b.tagName, a.tagName)
+            }
+        }
         isLoading = false
     }
 
