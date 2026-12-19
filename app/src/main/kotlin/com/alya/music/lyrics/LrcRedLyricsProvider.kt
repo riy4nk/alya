@@ -148,6 +148,10 @@ object LrcRedLyricsProvider : LyricsProvider {
 
     override fun isEnabled(context: Context): Boolean = true
 
+    /** True only when this local file has a valid embedded ISRC. */
+    fun hasEmbeddedIsrc(context: Context, id: String): Boolean =
+        LocalIsrcReader.read(context, id).isNotBlank()
+
     override suspend fun getLyrics(
         context: Context,
         id: String,
@@ -160,6 +164,17 @@ object LrcRedLyricsProvider : LyricsProvider {
             "Missing title or artist for lrc.red lookup"
         }
 
+        val embeddedIsrc = LocalIsrcReader.read(context, id)
+        val directLyrics = embeddedIsrc.takeIf { it.isNotBlank() }?.let { isrc ->
+            runCatching { fetchTtml(isrc, duration) }.getOrNull()
+        }
+        if (!directLyrics.isNullOrBlank()) {
+            Timber.tag("LrcRed").i("Accepted direct ISRC TTML for $title — $artist (ISRC $embeddedIsrc)")
+            return@runCatching directLyrics
+        }
+
+        // Streaming tracks and local files without an embedded ISRC use the
+        // same strict metadata fallback as TimeLyr's findBest() path.
         val search = client.get("$BASE_URL/search.json") {
             parameter("q", "$artist $title")
             header("Accept", "application/json")
@@ -172,10 +187,15 @@ object LrcRedLyricsProvider : LyricsProvider {
         val candidates = search.body<LrcRedSearchResponse>().hits
         val selected = LrcRedMatcher.selectBest(candidates, title, artist, album, duration)
             ?: throw IllegalStateException("No sufficiently close lrc.red track match")
+        val lyrics = fetchTtml(selected.isrc.trim().uppercase(), duration)
+        Timber.tag("LrcRed").i("Accepted metadata-matched TTML for $title — $artist (ISRC ${selected.isrc})")
+        lyrics
+    }
 
-        val response = client.get("$BASE_URL/s/${selected.isrc.trim().uppercase()}.ttml") {
+    private suspend fun fetchTtml(isrc: String, durationMs: Int): String {
+        val response = client.get("$BASE_URL/s/$isrc.ttml") {
             header("Accept", "application/ttml+xml, application/xml, text/xml")
-            headers.append("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
+            header("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
         }
         if (response.status != HttpStatusCode.OK) {
             throw IllegalStateException("lrc.red TTML returned HTTP ${response.status.value}")
@@ -194,7 +214,7 @@ object LrcRedLyricsProvider : LyricsProvider {
         } ?: 0.0
         require(maxTimestamp > 0.0) { "lrc.red TTML has no usable timestamps" }
 
-        val expectedSeconds = duration.takeIf { it > 0 }?.div(1000.0) ?: 0.0
+        val expectedSeconds = durationMs.takeIf { it > 0 }?.div(1000.0) ?: 0.0
         if (expectedSeconds > 0) {
             val tolerance = maxOf(4.0, expectedSeconds * 0.02)
             require(maxTimestamp <= expectedSeconds + tolerance) {
@@ -204,7 +224,6 @@ object LrcRedLyricsProvider : LyricsProvider {
 
         val lrc = TTMLParser.toLRC(lines).trim()
         require(lrc.isNotBlank()) { "lrc.red TTML conversion produced empty lyrics" }
-        Timber.tag("LrcRed").i("Accepted word-timed TTML for $title — $artist (ISRC ${selected.isrc})")
-        lrc
+        return lrc
     }
 }
