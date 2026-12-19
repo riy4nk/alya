@@ -20,6 +20,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.text.Normalizer
 import timber.log.Timber
 
 @Serializable
@@ -109,8 +110,14 @@ internal object LrcRedMatcher {
     }
 
     private fun normalize(value: String): String =
-        value.lowercase()
+        Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
             .replace(versionMarker, " ")
+            .replace("ø", "o")
+            .replace("ł", "l")
+            .replace("đ", "d")
+            .replace("ð", "d")
+            .replace("þ", "th")
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
