@@ -263,7 +263,7 @@ fun BlazeHomeHeader(
             // Hero image: bottom-aligned with the card, spilling above it
             Image(
                 painter = painterResource(
-                    R.drawable.sound_wave,
+                    R.drawable.alya_home_hero,
                 ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
