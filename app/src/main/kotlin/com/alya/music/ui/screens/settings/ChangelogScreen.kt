@@ -79,20 +79,6 @@ fun ChangelogScreen(
         releases = bundled
         isLoading = bundled.isEmpty()
 
-        // Then whatever the site can add to it — older releases, mostly. It is no
-        // longer the only source, so a private repository or no connection at all
-        // costs the earlier entries rather than the whole page.
-        Updater.getAllReleases().onSuccess { allReleases ->
-            val extra = allReleases.filter { release ->
-                // Betas stay out of the list for anybody on stable updates.
-                (!release.isPrerelease || betaUpdates) &&
-                    Updater.compareVersions(BuildConfig.VERSION_NAME, release.tagName) >= 0 &&
-                    bundled.none { it.tagName == release.tagName }
-            }
-            releases = (bundled + extra).sortedWith { a, b ->
-                Updater.compareVersions(b.tagName, a.tagName)
-            }
-        }
         isLoading = false
     }
 
