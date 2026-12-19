@@ -38,6 +38,10 @@ data class ReleaseAsset(
 
 object Updater {
     internal var client = HttpClient()
+
+    // GitHub release tags may use either lowercase or uppercase v prefixes.
+    private fun normalizeVersionPrefix(value: String): String =
+        value.trim().removePrefix("v").removePrefix("V")
     var lastCheckTime = -1L
         private set
 
@@ -101,7 +105,7 @@ object Updater {
      * as a GitHub release, so the right build is offered whichever way it came.
      */
     internal fun parseManifest(latest: JSONObject): ReleaseInfo {
-        val version = latest.getString("version").removePrefix("v")
+        val version = normalizeVersionPrefix(latest.getString("version"))
         val apks = latest.getJSONArray("apks")
         val assets = JSONArray()
         for (i in 0 until apks.length()) {
@@ -220,7 +224,7 @@ object Updater {
     }
 
     private fun splitVersion(version: String): Pair<List<Int>, String?> {
-        val clean = version.trim().removePrefix("v")
+        val clean = normalizeVersionPrefix(version)
         val dash = clean.indexOf('-')
         val core = if (dash >= 0) clean.substring(0, dash) else clean
         val suffix = if (dash >= 0) clean.substring(dash + 1).ifBlank { null } else null
@@ -348,7 +352,7 @@ object Updater {
             // asking about it and no update was ever offered. It is also
             // what the About page compared against to decide whether to
             // show its badge, which is why the badge was always on.
-            versionName = tag.removePrefix("v"),
+            versionName = normalizeVersionPrefix(tag),
             description = json.optString("body"),
             releaseDate = json.optString("published_at"),
             assets = parseAssets(json.getJSONArray("assets")),
