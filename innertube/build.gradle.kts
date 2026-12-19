@@ -29,7 +29,7 @@ dependencies {
     implementation(libs.ktor.serialization.json)
     implementation(libs.ktor.client.encoding)
     implementation(libs.brotli)
-    implementation("com.github.riy4nk:AlyaExtractor:v1.0.0") {
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1") {
         exclude(group = "com.google.protobuf")
     }
     implementation(libs.timber)
