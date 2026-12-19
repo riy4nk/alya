@@ -228,11 +228,11 @@ fun BlazeHomeHeader(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .height(160.dp),
         ) {
-            // Her full size on any ordinary phone. On a very narrow screen she shrinks with the
+            // The artwork fills the available space on ordinary phones. On a very narrow screen it shrinks with the
             // card, or she would cover all of it and the name and buttons with it.
             val photoWidth = minOf(200.dp, maxWidth * 0.62f)
             val photoHeight = photoWidth * 1.2f
-            // Where the photo begins. Words that reach it go behind her and fade out.
+            // Where the artwork begins. Words that reach it fade out behind the artwork.
             val photoLeft = maxWidth - photoWidth
             val greeting = stringResource(greetingRes())
             val hasButtons = onForYouClick != null || onSpeedDialClick != null
@@ -247,9 +247,9 @@ fun BlazeHomeHeader(
                     ),
             )
 
-            // The words come first, so she stands in front of them: a long name, or a
+            // The words come first, so the artwork sits in front of them: a long name, or a
             // greeting that runs long in another language, stays on its line and fades
-            // out behind her instead of wrapping onto a new one.
+            // out behind the artwork instead of wrapping onto a new one.
             CardWords(
                 greeting = greeting,
                 userName = userName,
@@ -263,7 +263,7 @@ fun BlazeHomeHeader(
             // Hero image: bottom-aligned with the card, spilling above it
             Image(
                 painter = painterResource(
-                    if (isDark) R.drawable.blaze_home_dark else R.drawable.blaze_home_light,
+                    R.drawable.sound_wave,
                 ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -277,7 +277,7 @@ fun BlazeHomeHeader(
                     .clip(RoundedCornerShape(12.dp)),
             )
 
-            // The buttons come last, in front of her. They are laid out as a copy of the
+            // The buttons come last, in front of the artwork. They are laid out as a copy of the
             // words with the words hidden, so they sit exactly where one column puts them.
             if (hasButtons) {
                 CardWords(
