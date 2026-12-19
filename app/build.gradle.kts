@@ -109,7 +109,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 30
-        versionName = "v1.0.30"
+        versionName = "v1.30.0"
         resValue("string", "app_name", appNameOverride ?: "Alya")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
