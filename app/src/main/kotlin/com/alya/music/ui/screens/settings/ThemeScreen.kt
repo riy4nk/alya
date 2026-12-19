@@ -731,7 +731,7 @@ internal fun ThemePhonePreview(
                 // keeps its bottom a few dp INSIDE the card, so it never overflows below.
                 // No clip so the transparent PNG blends like on the real home.
                 Image(
-                    painter = painterResource(if (useDark) R.drawable.blaze_home_dark else R.drawable.blaze_home_light),
+                    painter = painterResource(R.drawable.sound_wave),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
