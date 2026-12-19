@@ -39,8 +39,15 @@ jobs:
         run: |
           set -euo pipefail
           SOURCE_DIR="$(find /tmp/source-archive -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          mkdir -p /tmp/target-workflows
+          if [ -d .github/workflows ]; then
+            cp -a .github/workflows/. /tmp/target-workflows/
+          fi
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
           cp -a "$SOURCE_DIR"/. .
+          rm -rf .github/workflows
+          mkdir -p .github/workflows
+          cp -a /tmp/target-workflows/. .github/workflows/
           git config user.name "riy4nk"
           git config user.email "aryaagusti30@gmail.com"
           git add -A
