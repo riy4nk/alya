@@ -133,7 +133,6 @@ fun AccountSettings(
         }
     }
     val repoUrl = stringResource(R.string.alya_repo_url)
-    val websiteUrl = stringResource(R.string.developer_website_url)
     val devGithubUrl = stringResource(R.string.developer_github_url)
     val uriHandler = LocalUriHandler.current
 
@@ -590,9 +589,6 @@ fun AccountSettings(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                TextButton(onClick = { uriHandler.openUri(websiteUrl) }) {
-                    Text(stringResource(R.string.developer_website))
-                }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = { uriHandler.openUri(devGithubUrl) }) {
                     Text(stringResource(R.string.developer_github))
