@@ -139,8 +139,12 @@ constructor(
                 //  3. Best TIMELINE FIT within a bucket (Apple's full edit vs a shorter
                 //     YouTube cut) — keep the closest match to the edition playing.
                 val hasDirectLrcRedIsrc = LrcRedLyricsProvider.hasEmbeddedIsrc(context, mediaMetadata.id)\n                val lastExactIdIndex = enabledProviders.indexOfLast {\n                    it.name in EXACT_ID_PROVIDERS || (it.name == "LrcRed" && hasDirectLrcRedIsrc)\n                }
+                var exactIdWordSynced: LyricsWithProvider? = null
+                var exactIdWordSyncedMisfit = Float.MAX_VALUE
                 var exactIdSynced: LyricsWithProvider? = null
                 var exactIdSyncedMisfit = Float.MAX_VALUE
+                var searchWordSynced: LyricsWithProvider? = null
+                var searchWordSyncedMisfit = Float.MAX_VALUE
                 var searchSynced: LyricsWithProvider? = null
                 var searchSyncedMisfit = Float.MAX_VALUE
                 var trustedPlain: LyricsWithProvider? = null
@@ -161,14 +165,23 @@ constructor(
                         }
                         val filtered = LyricsUtils.filterLyricsCreditLines(raw)
                         val synced = isSynced(filtered)
+                        val wordSynced = LyricsUtils.isWordSynced(filtered)
                         val trusted = providerName in TRUSTED_PROVIDERS
                         val exactId = providerName in EXACT_ID_PROVIDERS ||\n                            (providerName == "LrcRed" && hasDirectLrcRedIsrc)
                         val misfit = if (synced) timelineMisfit(filtered, mediaMetadata.duration) else Float.MAX_VALUE
                         Timber.tag("LyricsHelper").i("Got ${if (synced) "SYNCED" else "plain"} lyrics from $providerName (${if (exactId) "exact-id" else if (trusted) "trusted" else "fuzzy"}${if (synced && misfit < Float.MAX_VALUE) ", fit ${(100 - (misfit * 100).toInt())}%" else ""})")
                         when {
+                            exactId && synced && wordSynced -> if (misfit < exactIdWordSyncedMisfit) {
+                                exactIdWordSynced = LyricsWithProvider(filtered, providerName)
+                                exactIdWordSyncedMisfit = misfit
+                            }
                             exactId && synced -> if (misfit < exactIdSyncedMisfit) {
                                 exactIdSynced = LyricsWithProvider(filtered, providerName)
                                 exactIdSyncedMisfit = misfit
+                            }
+                            trusted && synced && wordSynced -> if (misfit < searchWordSyncedMisfit) {
+                                searchWordSynced = LyricsWithProvider(filtered, providerName)
+                                searchWordSyncedMisfit = misfit
                             }
                             trusted && synced -> if (misfit < searchSyncedMisfit) {
                                 searchSynced = LyricsWithProvider(filtered, providerName)
@@ -182,14 +195,14 @@ constructor(
                         // good fit — stop. Otherwise, once every exact-id source has been
                         // awaited and we already have a trusted synced, stop (don't wait on
                         // the fuzzy sources).
-                        if (exactIdSynced != null && exactIdSyncedMisfit <= 0.15f) break
-                        if ((exactIdSynced ?: searchSynced) != null && index >= lastExactIdIndex) break
+                        if (exactIdWordSynced != null && exactIdWordSyncedMisfit <= 0.15f) break
+                        if ((exactIdWordSynced ?: exactIdSynced ?: searchWordSynced ?: searchSynced) != null && index >= lastExactIdIndex) break
                     }
                 }
                 // Cancel any still-running lower-priority attempts.
                 attempts.forEach { it.cancel() }
 
-                val chosen = exactIdSynced ?: searchSynced ?: trustedPlain ?: fuzzySynced ?: fuzzyPlain
+                val chosen = exactIdWordSynced ?: exactIdSynced ?: searchWordSynced ?: searchSynced ?: trustedPlain ?: fuzzySynced ?: fuzzyPlain
                 if (chosen == null) {
                     Timber.tag("LyricsHelper").w("No lyrics found after racing all providers")
                 } else {
