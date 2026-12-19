@@ -635,7 +635,6 @@
     <string name="credits_view_repo">Lihat repositori</string>
     <string name="app_version_info">%1$s • %2$s</string>
     <string name="like_what_i_do">Suka dengan yang saya lakukan?</string>
-    <string name="buy_mo_a_coffee">Belikan saya kopi!</string>
     <string name="community_and_info">Komunitas &amp; Info</string>
     <string name="alya">ALYA</string>
     <string name="wanna_play_favorite_song">Ingin memutar lagu favorit mereka?</string>
@@ -943,7 +942,6 @@
     <string name="update_check_available">%1$s sudah tersedia. Ketuk untuk mendapatkannya</string>
     <string name="update_check_failed">Gagal memeriksa. Ketuk untuk mencoba lagi</string>
     <string name="developer_bio">Saya membangun Alya secara mandiri dan terbuka. Aplikasi ini berawal dari keinginan membuat pemutar musik dengan pengalaman yang saya bayangkan. Pengembangan Alya terus mengikuti masukan komunitas, terutama laporan tentang hal yang perlu diperbaiki dan fitur yang masih dibutuhkan.</string>
-    <string name="developer_website">Situs web</string>
     <string name="developer_github">GitHub</string>
     <string name="sleep_timer_stop_music_after">Hentikan musik setelah</string>
     <string name="sleep_timer_start">MULAI</string>
@@ -1017,8 +1015,6 @@
     <string name="no_recommendations">Belum ada rekomendasi.</string>
     <string name="about_developer_role">Pengembang independen</string>
     <string name="about_me_body">Saya riyank azis, pengembang independen di balik Alya. Saya membangun aplikasi ini dengan Kotlin dan Jetpack Compose, dengan fokus pada pengalaman mendengarkan musik yang nyaman, cepat, dan personal. Alya terus saya kembangkan secara terbuka berdasarkan ide, masukan, dan laporan dari komunitas. Terima kasih telah menggunakan dan mendukung Alya.</string>
-    <string name="buy_me_a_coffee">Traktir saya kopi</string>
-    <string name="coffee_dialog_subtitle">Pindai kode untuk mendukung Alya</string>
     <string name="made_with_love">Dikembangkan oleh riyank azis</string>
     <string name="arrange">Atur</string>
     <string name="created_by_you">Dibuat oleh Anda</string>
