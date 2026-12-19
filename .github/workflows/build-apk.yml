@@ -8,6 +8,8 @@ on:
     paths:
       - 'app/**'
       - '*.gradle.kts'
+      - '**/*.gradle.kts'
+      - 'settings.gradle.kts'
       - 'gradle/**'
       - 'gradlew'
       - 'gradle.properties'
