@@ -1015,7 +1015,7 @@
     <string name="downloads">Unduhan</string>
     <string name="no_recently_played">Belum ada lagu yang baru diputar.</string>
     <string name="no_recommendations">Belum ada rekomendasi.</string>
-    <string name="about_developer_role">Pengembang</string>
+    <string name="about_developer_role">Pengembang independen</string>
     <string name="about_me_body">Saya riyank azis, pengembang independen di balik Alya. Saya membangun aplikasi ini dengan Kotlin dan Jetpack Compose, dengan fokus pada pengalaman mendengarkan musik yang nyaman, cepat, dan personal. Alya terus saya kembangkan secara terbuka berdasarkan ide, masukan, dan laporan dari komunitas. Terima kasih telah menggunakan dan mendukung Alya.</string>
     <string name="buy_me_a_coffee">Traktir saya kopi</string>
     <string name="coffee_dialog_subtitle">Pindai kode untuk mendukung Alya</string>
