@@ -232,29 +232,7 @@ fun AboutScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                Button(
-                    onClick = { showCoffeeDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.buymeacoffee),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        stringResource(R.string.buy_me_a_coffee),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp,
-                    )
-                }
+
             }
         }
 
