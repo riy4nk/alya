@@ -1015,7 +1015,7 @@
     <string name="no_recommendations">Belum ada rekomendasi.</string>
     <string name="about_developer_role">Pengembang independen</string>
     <string name="about_me_body">Saya riyank azis, pengembang independen di balik Alya. Saya membangun aplikasi ini dengan Kotlin dan Jetpack Compose, dengan fokus pada pengalaman mendengarkan musik yang nyaman, cepat, dan personal. Alya terus saya kembangkan secara terbuka berdasarkan ide, masukan, dan laporan dari komunitas. Terima kasih telah menggunakan dan mendukung Alya.</string>
-    <string name="made_with_love">Dikembangkan oleh riyank azis</string>
+    <string name="made_with_love">Alya dikembangkan oleh riyank azis</string>
     <string name="arrange">Atur</string>
     <string name="created_by_you">Dibuat oleh Anda</string>
     <string name="artists_you_liked">Artis yang Anda sukai</string>

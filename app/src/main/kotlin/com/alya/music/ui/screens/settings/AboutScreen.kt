@@ -153,15 +153,11 @@ fun AboutScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         tonalElevation = 4.dp,
                     ) {
-                        val fallback = painterResource(R.drawable.person)
-                        AsyncImage(
-                            model = GITHUB_AVATAR,
-                            contentDescription = "riyank azis",
+                        Image(
+                            painter = painterResource(R.drawable.alya_home_hero),
+                            contentDescription = "Alya",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
-                            placeholder = fallback,
-                            fallback = fallback,
-                            error = fallback,
                         )
                     }
                     Column(verticalArrangement = Arrangement.Center) {

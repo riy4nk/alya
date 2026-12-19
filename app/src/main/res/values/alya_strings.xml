@@ -1297,7 +1297,7 @@
     <!-- About page -->
     <string name="about_developer_role">Independent developer</string>
     <string name="about_me_body">I’m riyank azis, the independent developer behind Alya. I build this app with Kotlin and Jetpack Compose, focusing on a comfortable, fast, and personal music listening experience. Alya continues to evolve through community ideas, feedback, and bug reports. Thank you for using and supporting Alya.</string>
-    <string name="made_with_love">Dikembangkan oleh riyank azis</string>
+    <string name="made_with_love">Alya, developed by riyank azis</string>
     <string name="about_open_source">Free and open source under GPL-3.0</string>
     <string name="arrange">Arrange</string>
     <!-- Library redesign -->
