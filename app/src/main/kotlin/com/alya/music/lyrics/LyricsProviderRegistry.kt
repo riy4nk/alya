@@ -9,6 +9,7 @@ package com.alya.music.lyrics
 object LyricsProviderRegistry {
     private val providerMap = mapOf(
         "BetterLyrics" to BetterLyricsProvider,
+        "LrcRed" to LrcRedLyricsProvider,
         "Paxsenix" to PaxsenixLyricsProvider,
         "LrcLib" to LrcLibLyricsProvider,
         "KuGou" to KuGouLyricsProvider,
@@ -44,6 +45,7 @@ object LyricsProviderRegistry {
     // - KuGou (title-verified) and LyricsPlus last
     fun getDefaultProviderOrder(): List<String> = listOf(
         "Paxsenix",
+        "LrcRed",
         "LrcLib",
         "BetterLyrics",
         "YouTubeSubtitle",
