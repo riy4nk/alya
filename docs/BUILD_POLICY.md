@@ -175,3 +175,41 @@ Setiap rilis harus menyertakan changelog, variant/flavor, versionCode, commit su
 ## 9. Batasan implementasi
 
 Dokumen ini menetapkan kebijakan build dan distribusi. Label Alpha, Beta, RC, Stable, dan Nightly adalah **release channel**, bukan build type Gradle baru. Konfigurasi Gradle saat ini tetap memakai build type `debug` dan `release` serta flavor `foss`, `gms`, dan `izzy`. Jangan menambahkan build type baru atau mengubah application ID/signing tanpa perubahan konfigurasi yang ditinjau dan diuji.
+
+## 10. Aturan update APK tanpa uninstall
+
+Target setiap pembaruan adalah **in-place update** melalui Android Package Installer. Pengguna cukup membuka APK baru dan menekan Update/Install; aplikasi lama tidak perlu dihapus. Android akan mempertahankan data aplikasi selama seluruh syarat kompatibilitas berikut terpenuhi.
+
+### Syarat wajib kompatibilitas
+
+1. **Application ID harus sama.** Rilis utama harus tetap memakai `com.alya.music`. Jangan mengganti `applicationId` untuk Beta, RC, atau Stable yang ditujukan memperbarui instalasi utama.
+2. **Sertifikat signing harus sama.** Semua APK yang saling memperbarui wajib ditandatangani dengan sertifikat yang sama. Jangan menandatangani rilis dengan debug keystore atau mengganti release keystore.
+3. **versionCode harus lebih tinggi.** APK baru harus memiliki `versionCode` lebih besar daripada APK yang terpasang. Jangan menurunkan versionCode; Android akan menolak downgrade biasa.
+4. **Flavor harus kompatibel.** `foss`, `gms`, dan `izzy` saat ini memakai application ID dasar yang sama. Karena itu, jangan menganggap ketiganya dapat saling menggantikan tanpa memastikan signature dan fitur/konfigurasi yang dibutuhkan. Pilih satu jalur distribusi dan pertahankan secara konsisten.
+5. **Jangan uninstall untuk memperbarui.** Jangan gunakan instruksi `adb uninstall`, hapus data, atau install sebagai aplikasi dengan ID berbeda sebagai bagian dari prosedur update normal.
+
+### Debug bukan jalur update Stable
+
+Build debug secara default memakai application ID `com.alya.music.debug` karena suffix `.debug`. Itu adalah aplikasi terpisah dari Stable `com.alya.music`. Debug tidak boleh dipromosikan menjadi APK update Stable. Jika ingin menguji pembaruan Stable, gunakan build release yang ditandatangani release key yang sama dan versionCode lebih tinggi.
+
+### Signing release
+
+Release, Beta, dan RC yang akan menjadi bagian dari jalur pembaruan utama wajib memakai file `app/keystore/release.keystore` dan kredensial yang cocok. Kredensial dapat diberikan melalui environment/local.properties sesuai konfigurasi Gradle, tetapi tidak boleh dimasukkan ke Git.
+
+Konfigurasi Gradle tidak boleh melakukan fallback ke debug signing untuk release. Jika release key atau kredensial tidak tersedia, build release harus gagal dan tidak boleh diterbitkan. Ini mencegah APK yang tidak kompatibel menggantikan aplikasi terpasang.
+
+### Pemeriksaan sebelum upload
+
+Sebelum menerbitkan APK, bandingkan dengan rilis sebelumnya:
+
+- Application ID / package name: harus identik.
+- Signing certificate SHA-256: harus identik.
+- versionCode: harus lebih besar.
+- Variant dan flavor: harus sesuai jalur distribusi.
+- APK harus dapat dipasang sebagai update di atas versi sebelumnya pada perangkat uji, tanpa uninstall dan tanpa menghapus data.
+
+Jika salah satu pemeriksaan gagal, hentikan publikasi. Jangan meminta pengguna menghapus aplikasi lama sebagai solusi untuk kesalahan build atau signing.
+
+### Catatan batasan Android
+
+APK tidak dapat memperbarui aplikasi secara diam-diam tanpa persetujuan sistem. Instalasi manual tetap meminta pengguna mengonfirmasi pembaruan. Namun, jika syarat kompatibilitas di atas terpenuhi, proses tersebut memperbarui aplikasi yang ada dan mempertahankan data, bukan menghapus lalu memasang aplikasi baru.
