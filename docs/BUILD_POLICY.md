@@ -120,6 +120,7 @@ Di Windows, gunakan `gradlew.bat` sebagai pengganti `./gradlew`.
 - Prerelease memakai suffix `-alpha.N`, `-beta.N`, atau `-rc.N`.
 - `versionCode` harus selalu meningkat untuk setiap artefak yang akan menggantikan instalasi pada jalur distribusi yang sama. Jangan pernah menggunakan ulang atau menurunkannya.
 - `versionName` harus sesuai dengan tag dan catatan rilis.
+- Baseline versi Alya saat ini: `versionName = v1.0.30` dan `versionCode = 167`. `versionCode` sengaja tetap lebih tinggi dari versi sebelumnya (166) agar APK ini dapat memperbarui instalasi lama tanpa downgrade.
 
 ## 5. Aturan signing dan rahasia
 
