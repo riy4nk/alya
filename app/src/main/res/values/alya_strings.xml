@@ -342,8 +342,8 @@
     <string name="fewer_genres">Fewer genres</string>
     <string name="developer_heading">Know about the developer</string>
     <string name="developer_name" translatable="false">riyank azis</string>
-    <string name="developer_role">Builds Alya, from Kathmandu</string>
-    <string name="developer_role_short">Developer, Kathmandu</string>
+    <string name="developer_role">Pengembang independen</string>
+    <string name="developer_role_short">Pengembang</string>
     <string name="developer_star">Star</string>
     <string name="update_check_idle">Tap to check</string>
     <string name="update_check_running">Checking\u2026</string>
@@ -1306,7 +1306,7 @@
     <string name="about_me_body">I\'m riyank azis, an independent app developer from Nepal who loves turning ideas into polished, everyday experiences. Alya is my take on music streaming: fast, beautiful and personal, crafted from the ground up with Kotlin and Jetpack Compose. I care about the little details that make an app feel effortless, and I\'m always tinkering to make it better. Thanks for being here and letting my work be part of your day.</string>
     <string name="buy_me_a_coffee">Buy me a coffee</string>
     <string name="coffee_dialog_subtitle">Scan the code to support Alya</string>
-    <string name="made_with_love">Developed by riyank azis</string>
+    <string name="made_with_love">Dikembangkan oleh riyank azis</string>
     <string name="about_open_source">Free and open source under GPL-3.0</string>
     <string name="arrange">Arrange</string>
     <!-- Library redesign -->
