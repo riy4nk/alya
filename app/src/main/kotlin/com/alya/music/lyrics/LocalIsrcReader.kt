@@ -67,7 +67,8 @@ internal object LocalIsrcReader {
         var pos = 10L
         val end = pos + tagSize
         var frames = 0
-        while (pos + if (major == 2) 6 else 10 <= end && frames++ < 4096) {
+        val frameHeaderSize = if (major == 2) 6 else 10
+        while (pos + frameHeaderSize <= end && frames++ < 4096) {
             file.seek(pos)
             val frameHeader = ByteArray(if (major == 2) 6 else 10)
             file.readFully(frameHeader)
