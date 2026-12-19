@@ -42,7 +42,8 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          yes | "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+          yes | "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+          ln -sfn android-37.0 "$ANDROID_HOME/platforms/android-37"
 
       - name: Grant Gradle permission
         run: chmod +x ./gradlew
