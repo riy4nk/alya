@@ -138,7 +138,10 @@ constructor(
                 //  2. SYNCED over plain; TRUSTED over FUZZY (KuGou/LyricsPlus keyword).
                 //  3. Best TIMELINE FIT within a bucket (Apple's full edit vs a shorter
                 //     YouTube cut) — keep the closest match to the edition playing.
-                val hasDirectLrcRedIsrc = LrcRedLyricsProvider.hasEmbeddedIsrc(context, mediaMetadata.id)\n                val lastExactIdIndex = enabledProviders.indexOfLast {\n                    it.name in EXACT_ID_PROVIDERS || (it.name == "LrcRed" && hasDirectLrcRedIsrc)\n                }
+                val hasDirectLrcRedIsrc = LrcRedLyricsProvider.hasEmbeddedIsrc(context, mediaMetadata.id)
+                val lastExactIdIndex = enabledProviders.indexOfLast {
+                    it.name in EXACT_ID_PROVIDERS || (it.name == "LrcRed" && hasDirectLrcRedIsrc)
+                }
                 var exactIdWordSynced: LyricsWithProvider? = null
                 var exactIdWordSyncedMisfit = Float.MAX_VALUE
                 var exactIdSynced: LyricsWithProvider? = null
@@ -167,7 +170,8 @@ constructor(
                         val synced = isSynced(filtered)
                         val wordSynced = LyricsUtils.isWordSynced(filtered)
                         val trusted = providerName in TRUSTED_PROVIDERS
-                        val exactId = providerName in EXACT_ID_PROVIDERS ||\n                            (providerName == "LrcRed" && hasDirectLrcRedIsrc)
+                        val exactId = providerName in EXACT_ID_PROVIDERS ||
+                            (providerName == "LrcRed" && hasDirectLrcRedIsrc)
                         val misfit = if (synced) timelineMisfit(filtered, mediaMetadata.duration) else Float.MAX_VALUE
                         Timber.tag("LyricsHelper").i("Got ${if (synced) "SYNCED" else "plain"} lyrics from $providerName (${if (exactId) "exact-id" else if (trusted) "trusted" else "fuzzy"}${if (synced && misfit < Float.MAX_VALUE) ", fit ${(100 - (misfit * 100).toInt())}%" else ""})")
                         when {
