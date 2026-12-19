@@ -223,18 +223,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Sign with the real release keystore when present; otherwise fall back
-            // to the local debug keystore so optimized builds can be sideloaded.
-            // The keystore alone is not enough — without its passwords the
-            // release config cannot sign, and the build used to fail outright
-            // rather than fall back. A keystore you have no credentials for is
-            // the same situation as not having one.
-            signingConfig =
-                if (file("keystore/release.keystore").exists() && releaseStorePassword != null) {
-                    signingConfigs.getByName("release")
-                } else {
-                    signingConfigs.getByName("debug")
-                }
+            // Release artifacts must always use the stable release certificate.
+            // Never fall back to the debug key: Android will reject an update
+            // when the installed app was signed with a different certificate.
+            // Missing keystore credentials must fail the release packaging task.
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             if (applicationIdOverride == null) {
