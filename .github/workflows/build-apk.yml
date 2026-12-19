@@ -1,7 +1,28 @@
-name: Build Alya APK
+name: Build Alya APKs
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: Build type to generate
+        required: true
+        type: choice
+        default: all
+        options:
+          - debug
+          - beta
+          - release
+          - all
+      flavor:
+        description: Alya distribution variant
+        required: true
+        type: choice
+        default: all
+        options:
+          - foss
+          - gms
+          - izzy
+          - all
   push:
     branches:
       - main
@@ -24,10 +45,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
-    name: Build FOSS Debug APK
+  build-apks:
+    name: Build Alya APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+      FLAVOR: ${{ inputs.flavor || 'foss' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -52,6 +76,8 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Generate CI debug keystore
+        if: ${{ env.BUILD_TYPE == 'debug' || env.BUILD_TYPE == 'all' }}
+        shell: bash
         run: |
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v \
@@ -62,15 +88,61 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US" \
             -keyalg RSA -keysize 2048 -validity 10000
 
-      - name: Build APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleFossDebug
+      - name: Prepare release signing keystore
+        if: ${{ env.BUILD_TYPE != 'debug' }}
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.ALYA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Release signing secrets are incomplete. Configure ALYA_RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Actions secrets."
+            exit 1
+          fi
+          mkdir -p app/keystore
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.keystore
+          test -s app/keystore/release.keystore
 
-      - name: Upload APK
+      - name: Build selected variants
+        shell: bash
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$FLAVOR" == "all" ]]; then
+            flavors=(foss gms izzy)
+          else
+            flavors=("$FLAVOR")
+          fi
+
+          if [[ "$BUILD_TYPE" == "all" ]]; then
+            build_types=(debug beta release)
+          else
+            build_types=("$BUILD_TYPE")
+          fi
+
+          tasks=()
+          for flavor in "${flavors[@]}"; do
+            for build_type in "${build_types[@]}"; do
+              task_flavor="$(tr '[:lower:]' '[:upper:]' <<< "${flavor:0:1}")${flavor:1}"
+              task_type="$(tr '[:lower:]' '[:upper:]' <<< "${build_type:0:1}")${build_type:1}"
+              tasks+=(":app:assemble${task_flavor}${task_type}")
+            done
+          done
+
+          printf 'Building tasks: %s\n' "${tasks[*]}"
+          ./gradlew --no-daemon --stacktrace "${tasks[@]}"
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Alya-v1.30.0-code30-foss-debug
-          path: app/build/outputs/apk/foss/debug/*.apk
+          name: Alya-apks-${{ github.run_number }}
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
-          retention-days: 14
-
-# Trigger build for the current version configuration.
+          retention-days: 30
