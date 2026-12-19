@@ -48,9 +48,9 @@ internal object LrcRedMatcher {
         title: String,
         artist: String,
         album: String?,
-        durationMs: Int,
+        durationSeconds: Int,
     ): LrcRedTrack? {
-        val expectedDuration = durationMs.takeIf { it > 0 }?.div(1000.0) ?: 0.0
+        val expectedDuration = durationSeconds.takeIf { it > 0 }?.toDouble() ?: 0.0
         return tracks
             .asSequence()
             .filter { it.isrc.trim().uppercase().matches(isrcPattern) }
@@ -192,7 +192,7 @@ object LrcRedLyricsProvider : LyricsProvider {
         lyrics
     }
 
-    private suspend fun fetchTtml(isrc: String, durationMs: Int): String {
+    private suspend fun fetchTtml(isrc: String, durationSeconds: Int): String {
         val response = client.get("$BASE_URL/s/$isrc.ttml") {
             header("Accept", "application/ttml+xml, application/xml, text/xml")
             header("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
@@ -214,7 +214,7 @@ object LrcRedLyricsProvider : LyricsProvider {
         } ?: 0.0
         require(maxTimestamp > 0.0) { "lrc.red TTML has no usable timestamps" }
 
-        val expectedSeconds = durationMs.takeIf { it > 0 }?.div(1000.0) ?: 0.0
+        val expectedSeconds = durationSeconds.takeIf { it > 0 }?.toDouble() ?: 0.0
         if (expectedSeconds > 0) {
             val tolerance = maxOf(4.0, expectedSeconds * 0.02)
             require(maxTimestamp <= expectedSeconds + tolerance) {
