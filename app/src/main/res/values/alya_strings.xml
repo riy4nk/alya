@@ -351,7 +351,6 @@
     <string name="update_check_available">%1$s is out. Tap to get it</string>
     <string name="update_check_failed">Could not check. Tap to try again</string>
     <string name="developer_bio">Saya membangun Alya secara mandiri dan terbuka. Aplikasi ini berawal dari keinginan membuat pemutar musik dengan pengalaman yang saya bayangkan. Pengembangan Alya terus mengikuti masukan komunitas, terutama laporan tentang hal yang perlu diperbaiki dan fitur yang masih dibutuhkan.</string>
-    <string name="developer_website">Website</string>
     <string name="developer_github">GitHub</string>
     <string name="developer_github_url" translatable="false">https://github.com/riy4nk</string>
     <string name="alya_repo_url" translatable="false">https://github.com/riy4nk/alya</string>
@@ -1150,7 +1149,6 @@
     <string name="credits_view_repo">View repository</string>
     <string name="app_version_info">%1$s • %2$s</string>
     <string name="like_what_i_do">Like what I do?</string>
-    <string name="buy_mo_a_coffee">Buy me a coffee!</string>
     <string name="community_and_info">Community &amp; Info</string>
     <string name="alya">ALYA</string>
     <string name="wanna_play_favorite_song">Want to play their favorite song?</string>
