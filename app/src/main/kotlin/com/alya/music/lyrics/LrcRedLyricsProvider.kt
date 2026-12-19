@@ -16,9 +16,14 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.text.Normalizer
 import timber.log.Timber
@@ -139,6 +144,9 @@ object LrcRedLyricsProvider : LyricsProvider {
     override val name = "LrcRed"
     private const val BASE_URL = "https://lrc.red"
 
+    private val requestMutex = Mutex()
+    private var lastRequestAtNanos = 0L
+
     private val client by lazy {
         HttpClient(CIO) {
             install(ContentNegotiation) {
@@ -182,7 +190,7 @@ object LrcRedLyricsProvider : LyricsProvider {
 
         // Streaming tracks and local files without an embedded ISRC use the
         // same strict metadata fallback as TimeLyr's findBest() path.
-        val search = client.get("$BASE_URL/search.json") {
+        val search = serializedGet("$BASE_URL/search.json") {
             parameter("q", "$artist $title")
             header("Accept", "application/json")
             header("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
@@ -199,8 +207,23 @@ object LrcRedLyricsProvider : LyricsProvider {
         lyrics
     }
 
+    /** lrc.red requests are spaced to avoid bursts when multiple songs are queried. */
+    private suspend fun serializedGet(
+        url: String,
+        block: HttpRequestBuilder.() -> Unit,
+    ): HttpResponse = requestMutex.withLock {
+        val now = System.nanoTime()
+        val minimumInterval = 200_000_000L
+        val waitNanos = minimumInterval - (now - lastRequestAtNanos)
+        if (lastRequestAtNanos != 0L && waitNanos > 0L) {
+            delay((waitNanos / 1_000_000L).coerceAtLeast(1L))
+        }
+        lastRequestAtNanos = System.nanoTime()
+        client.get(url, block)
+    }
+
     private suspend fun fetchTtml(isrc: String, durationSeconds: Int): String {
-        val response = client.get("$BASE_URL/s/$isrc.ttml") {
+        val response = serializedGet("$BASE_URL/s/$isrc.ttml") {
             header("Accept", "application/ttml+xml, application/xml, text/xml")
             header("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
         }
