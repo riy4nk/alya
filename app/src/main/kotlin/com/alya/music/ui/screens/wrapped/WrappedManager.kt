@@ -1,0 +1,296 @@
+/**
+ * Alya Project (C) 2026
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See NOTICE for contributors
+ */
+
+package com.alya.music.ui.screens.wrapped
+
+import android.content.Context
+import android.graphics.Bitmap
+import com.alya.innertube.YouTube
+import com.alya.innertube.models.AccountInfo
+import com.alya.music.constants.ArtistSongSortType
+import com.alya.music.db.DatabaseDao
+import com.alya.music.db.entities.Artist
+import com.alya.music.db.entities.PlaylistEntity
+import com.alya.music.db.entities.SongWithStats
+import com.alya.music.ui.screens.wrapped.components.WrappedCover
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDateTime
+import java.util.Calendar
+import java.util.UUID
+
+sealed class PlaylistCreationState {
+    object Idle : PlaylistCreationState()
+    object Creating : PlaylistCreationState()
+    object Success : PlaylistCreationState()
+}
+
+class WrappedManager(
+    private val databaseDao: DatabaseDao,
+    private val context: Context
+) {
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    private val _state = MutableStateFlow(WrappedState())
+    val state = _state.asStateFlow()
+
+    fun createPlaylist() {
+        if (_state.value.playlistCreationState != PlaylistCreationState.Idle) return
+
+        _state.update { it.copy(playlistCreationState = PlaylistCreationState.Creating) }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val year = WrappedConstants.year()
+                    val fromTimestamp = WrappedConstants.start(year)
+                    val toTimestamp = WrappedConstants.end(year)
+                    val allSongs = databaseDao.mostPlayedSongsStats(fromTimestamp, toTimeStamp = toTimestamp, limit = -1).first()
+
+                    val playlistId = UUID.randomUUID().toString()
+
+                    val bitmap = WrappedCover.render(context, year)
+                    val file = File(context.cacheDir, "$playlistId.png")
+                    FileOutputStream(file).use {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+
+                    val newPlaylist = PlaylistEntity(
+                        id = playlistId,
+                        name = WrappedConstants.playlistName(year),
+                        thumbnailUrl = file.toURI().toString(),
+                        bookmarkedAt = LocalDateTime.now(),
+                        isEditable = true
+                    )
+                    databaseDao.insert(newPlaylist)
+
+                    val createdPlaylist = databaseDao.playlist(playlistId).first()
+                    if (createdPlaylist != null) {
+                        val songIds = allSongs.map { it.id to null }
+                        databaseDao.addSongsToPlaylist(createdPlaylist, songIds)
+                    } else {
+                        Timber.tag("WrappedManager")
+                            .e("Failed to retrieve created playlist with id: $playlistId")
+                    }
+                }
+                _state.update { it.copy(playlistCreationState = PlaylistCreationState.Success) }
+            } catch (e: Exception) {
+                Timber.tag("WrappedManager").e(e, "Error saving wrapped playlist")
+                _state.update { it.copy(playlistCreationState = PlaylistCreationState.Idle) }
+            }
+        }
+    }
+
+    private suspend fun generatePlaylistMap() {
+        val topSongs = _state.value.topSongs
+        val topArtists = _state.value.topArtists
+        if (topSongs.isEmpty()) {
+            Timber.tag("WrappedManager").w("Cannot generate playlist map, top songs list is empty.")
+            _state.update { it.copy(trackMap = emptyMap()) }
+            return
+        }
+
+        withContext(Dispatchers.IO) {
+            val playlistMap = mutableMapOf<WrappedScreenType, String>()
+
+            // Intro Part: Random song from top 6-30. With fewer than six songs in the year
+            // there is no such pool (subList used to throw here and crash Wrapped).
+            val introSongPool = topSongs.drop(5)
+            val introSong = introSongPool.randomOrNull()?.id ?: topSongs.last().id
+            playlistMap[WrappedScreenType.Welcome] = introSong
+            playlistMap[WrappedScreenType.MinutesTease] = introSong
+            playlistMap[WrappedScreenType.MinutesReveal] = introSong
+
+            // Music Part: Top 1 song
+            val topSong = topSongs.first()
+            playlistMap[WrappedScreenType.TotalSongs] = topSong.id
+            playlistMap[WrappedScreenType.TopSongReveal] = topSong.id
+            playlistMap[WrappedScreenType.Top5Songs] = topSong.id
+
+            // Album Part: Random song from top album
+            val topAlbum = _state.value.topAlbum
+            val albumSong = topAlbum?.let { album ->
+                val albumSongs = databaseDao.albumSongs(album.id).first()
+                albumSongs.randomOrNull()?.id
+            } ?: topSong.id // Fallback to top song if no album songs
+            playlistMap[WrappedScreenType.TotalAlbums] = albumSong
+            playlistMap[WrappedScreenType.TopAlbumReveal] = albumSong
+            playlistMap[WrappedScreenType.Top5Albums] = albumSong
+
+            // Artist Part: Top artist's song with specific rule
+            val topArtist = topArtists.firstOrNull()
+            val year = WrappedConstants.year()
+            val fromTimestamp = WrappedConstants.start(year)
+            val toTimestamp = WrappedConstants.end(year)
+
+            val artistSong = topArtist?.let { artist ->
+                val artistTopSongs = databaseDao.artistSongs(
+                    artistId = artist.id,
+                    sortType = ArtistSongSortType.PLAY_TIME,
+                    descending = true,
+                    fromTimeStamp = fromTimestamp,
+                    toTimeStamp = toTimestamp
+                ).first()
+                if (artistTopSongs.isNotEmpty()) {
+                    val artistTopSong = artistTopSongs.first()
+                    if (artistTopSong.id == topSong.id) {
+                        // Overlap: Use the artist's second song.
+                        // If a second song doesn't exist, use a random song from their list.
+                        artistTopSongs.getOrNull(1)?.id ?: artistTopSongs.filter { it.id != topSong.id }.randomOrNull()?.id ?: artistTopSong.id
+                    } else {
+                        artistTopSong.id
+                    }
+                } else {
+                    // Data anomaly: Fallback to the user's top song.
+                    topSong.id
+                }
+            } ?: topSong.id // Fallback if no top artist.
+            playlistMap[WrappedScreenType.TotalArtists] = artistSong
+            playlistMap[WrappedScreenType.TopArtistReveal] = artistSong
+            playlistMap[WrappedScreenType.Top5Artists] = artistSong
+
+            // End Part
+            val endSongPool = topSongs.drop(2).take(3)
+            val endSong = endSongPool.randomOrNull()?.id ?: topSongs.last().id
+            playlistMap[WrappedScreenType.Playlist] = endSong
+            // The last page closes on the year's own number one.
+            playlistMap[WrappedScreenType.Conclusion] = topSong.id
+
+            Timber.tag("WrappedManager").d("Generated Playlist Map: $playlistMap")
+            _state.update { it.copy(trackMap = playlistMap) }
+        }
+    }
+
+    /** One count at a time: Home's refresh and the Wrapped page can both ask. */
+    private val counting = Mutex()
+
+    /**
+     * Counts the year. Once counted it is kept, unless [again]: then it is counted afresh while the
+     * old numbers stay on show, so Home's card follows the songs played since the app opened.
+     */
+    suspend fun prepare(again: Boolean = false) = counting.withLock { count(again) }
+
+    private suspend fun count(again: Boolean) {
+        if (_state.value.isDataReady && !again) return
+        Timber.tag("WrappedManager").d("Starting Wrapped data preparation")
+
+        val year = WrappedConstants.year()
+        val fromTimestamp = WrappedConstants.start(year)
+        val toTimestamp = WrappedConstants.end(year)
+
+        withContext(Dispatchers.IO) {
+            val accountInfoDeferred = async { YouTube.accountInfo().getOrNull() }
+            val topSongsDeferred = async { databaseDao.mostPlayedSongsStats(fromTimestamp, toTimeStamp = toTimestamp, limit = 30).first() }
+            val topArtistsDeferred = async { databaseDao.mostPlayedArtists(fromTimestamp, toTimeStamp = toTimestamp, limit = 5).first() }
+            // A folder that Android filed untagged files under ("Download") is not an album, even
+            // if the library has not been scanned again since that was fixed.
+            val topAlbumsDeferred =
+                async {
+                    databaseDao
+                        .mostPlayedAlbums(fromTimestamp, toTimeStamp = toTimestamp, limit = 10)
+                        .first()
+                        .filterNot { com.alya.music.utils.LocalMusic.isFolderAlbum(it.album.id, it.album.title) }
+                        .take(5)
+                }
+            val uniqueSongCountDeferred = async { databaseDao.getUniqueSongCountInRange(fromTimestamp, toTimestamp).first() }
+            val uniqueArtistCountDeferred = async { databaseDao.getUniqueArtistCountInRange(fromTimestamp, toTimestamp).first() }
+            val uniqueAlbumCountDeferred = async { databaseDao.getUniqueAlbumCountInRange(fromTimestamp, toTimestamp).first() }
+            val totalPlayTimeMsDeferred = async { databaseDao.getTotalPlayTimeInRange(fromTimestamp, toTimestamp).first() ?: 0L }
+
+            val results = awaitAll(
+                accountInfoDeferred,
+                topSongsDeferred,
+                topArtistsDeferred,
+                topAlbumsDeferred,
+                uniqueSongCountDeferred,
+                uniqueArtistCountDeferred,
+                uniqueAlbumCountDeferred,
+                totalPlayTimeMsDeferred
+            )
+
+            @Suppress("UNCHECKED_CAST")
+            val topSongsResult = results[1] as List<SongWithStats>
+            @Suppress("UNCHECKED_CAST")
+            val topAlbumsResult = results[3] as List<com.alya.music.db.entities.Album>
+            @Suppress("UNCHECKED_CAST")
+            val topArtistsResult = withPictures(results[2] as List<Artist>, fromTimestamp, toTimestamp)
+            _state.update {
+                it.copy(
+                    accountInfo = results[0] as AccountInfo?,
+                    topSongs = topSongsResult,
+                    topArtists = topArtistsResult,
+                    top5Albums = topAlbumsResult,
+                    topAlbum = topAlbumsResult.firstOrNull(),
+                    uniqueSongCount = results[4] as Int,
+                    uniqueArtistCount = results[5] as Int,
+                    totalAlbums = results[6] as Int,
+                    totalMinutes = (results[7] as Long) / 1000 / 60
+                )
+            }
+        }
+
+        generatePlaylistMap()
+        _state.update { it.copy(isDataReady = true) }
+        Timber.tag("WrappedManager").d("Wrapped data preparation finished")
+    }
+
+    /**
+     * Artists saved through their songs often have no picture, so Wrapped showed empty circles.
+     * Each missing one is looked up on YouTube and kept in the library; failing that, the
+     * artist's most played song lends its cover.
+     */
+    private suspend fun withPictures(
+        artists: List<Artist>,
+        from: LocalDateTime,
+        to: LocalDateTime,
+    ): List<Artist> =
+        withContext(Dispatchers.IO) {
+            artists
+                .map { artist ->
+                    async {
+                        if (!artist.artist.thumbnailUrl.isNullOrBlank()) return@async artist
+                        val online =
+                            if (artist.id.startsWith("UC")) {
+                                YouTube.artist(artist.id).getOrNull()?.artist?.thumbnail
+                            } else {
+                                null
+                            }
+                        if (!online.isNullOrBlank()) {
+                            runCatching { databaseDao.update(artist.artist.copy(thumbnailUrl = online)) }
+                            return@async artist.copy(artist = artist.artist.copy(thumbnailUrl = online))
+                        }
+                        val songCover =
+                            runCatching {
+                                databaseDao
+                                    .artistSongs(artist.id, ArtistSongSortType.PLAY_TIME, true, from, to)
+                                    .first()
+                                    .firstOrNull()
+                                    ?.song
+                                    ?.thumbnailUrl
+                            }.getOrNull()
+                        if (songCover.isNullOrBlank()) artist else artist.copy(artist = artist.artist.copy(thumbnailUrl = songCover))
+                    }
+                }.awaitAll()
+        }
+
+    fun dispose() {
+        scope.cancel()
+    }
+}

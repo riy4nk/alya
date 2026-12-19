@@ -1,0 +1,336 @@
+/**
+ * Alya Project (C) 2026
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See NOTICE for contributors
+ */
+
+package com.alya.music.viewmodels
+
+import android.content.Context
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.alya.innertube.YouTube
+import com.alya.innertube.models.PlaylistItem
+import com.alya.innertube.models.SongItem
+import com.alya.music.db.MusicDatabase
+import com.alya.music.utils.dataStore
+import com.alya.music.utils.get
+import com.alya.music.utils.reportException
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import com.alya.music.constants.SongSortType
+import com.alya.innertube.models.Artist
+import com.alya.innertube.models.Album
+import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+
+@HiltViewModel
+class OnlinePlaylistViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    savedStateHandle: SavedStateHandle,
+    private val database: MusicDatabase
+) : ViewModel() {
+    private val playlistId = savedStateHandle.get<String>("playlistId")!!
+
+    // Check if this is a special podcast playlist (with or without VL prefix)
+    private val normalizedPlaylistId = playlistId.removePrefix("VL")
+    val isPodcastPlaylist = normalizedPlaylistId == "RDPN" || normalizedPlaylistId == "SE"
+
+    val playlist = MutableStateFlow<PlaylistItem?>(null)
+    val playlistSongs = MutableStateFlow<List<SongItem>>(emptyList())
+
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading = _isLoading.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
+
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore = _isLoadingMore.asStateFlow()
+
+    val dbPlaylist = database.playlistByBrowseId(playlistId)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    var continuation: String? = null
+        private set
+
+    private var proactiveLoadJob: Job? = null
+
+    // Rows taken out with removeSongs, by setVideoId, so a page that was
+    // already on its way when the removal landed cannot bring them back.
+    private val removedSetVideoIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    init {
+        fetchInitialPlaylistData()
+    }
+
+    private fun fetchInitialPlaylistData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _isLoading.value = true
+            _error.value = null
+            continuation = null
+            proactiveLoadJob?.cancel() // Cancel any ongoing proactive load
+
+            if (isPodcastPlaylist) {
+                // Use special podcast playlist APIs
+                fetchPodcastPlaylist()
+            } else {
+                // Use regular playlist API
+                fetchRegularPlaylist()
+            }
+        }
+    }
+
+    private suspend fun fetchPodcastPlaylist() {
+        when (normalizedPlaylistId) {
+            "RDPN" -> {
+                YouTube.newEpisodes()
+                    .onSuccess { episodes ->
+                        playlist.value = PlaylistItem(
+                            id = playlistId,
+                            title = "New Episodes",
+                            author = null,
+                            songCountText = "${episodes.size} episodes",
+                            thumbnail = episodes.firstOrNull()?.thumbnail ?: "",
+                            playEndpoint = null,
+                            shuffleEndpoint = null,
+                            radioEndpoint = null,
+                        )
+                        playlistSongs.value = applySongFilters(episodes)
+                        _isLoading.value = false
+                    }.onFailure { throwable ->
+                        _error.value = throwable.message ?: "Failed to load new episodes"
+                        _isLoading.value = false
+                        reportException(throwable)
+                    }
+            }
+            "SE" -> {
+                timber.log.Timber.d("[SE_LOCAL] Fetching SE playlist...")
+                val result = YouTube.episodesForLater()
+                val episodes = result.getOrNull() ?: emptyList()
+                timber.log.Timber.d("[SE_LOCAL] YouTube API result: ${if (result.isSuccess) "success" else "failed"}, ${episodes.size} episodes")
+
+                if (result.isSuccess && episodes.isNotEmpty()) {
+                    // Use YouTube episodes
+                    playlist.value = PlaylistItem(
+                        id = playlistId,
+                        title = "Episodes for Later",
+                        author = null,
+                        songCountText = "${episodes.size} episodes",
+                        thumbnail = episodes.firstOrNull()?.thumbnail ?: "",
+                        playEndpoint = null,
+                        shuffleEndpoint = null,
+                        radioEndpoint = null,
+                    )
+                    playlistSongs.value = applySongFilters(episodes)
+                    _isLoading.value = false
+                } else {
+                    // Fall back to local saved episodes when API fails or returns empty
+                    timber.log.Timber.d("[SE_LOCAL] Falling back to local saved episodes")
+                    loadLocalSavedEpisodes()
+                }
+            }
+            else -> {
+                _error.value = "Unknown podcast playlist"
+                _isLoading.value = false
+            }
+        }
+    }
+
+    private suspend fun fetchRegularPlaylist() {
+        YouTube.playlist(playlistId)
+            .onSuccess { playlistPage ->
+                playlist.value = playlistPage.playlist
+                playlistSongs.value = applySongFilters(playlistPage.songs)
+                continuation = playlistPage.songsContinuation
+                _isLoading.value = false
+                if (continuation != null) {
+                    startProactiveBackgroundLoading()
+                }
+            }.onFailure { throwable ->
+                _error.value = throwable.message ?: "Failed to load playlist"
+                _isLoading.value = false
+                reportException(throwable)
+            }
+    }
+
+    private suspend fun loadLocalSavedEpisodes() {
+        timber.log.Timber.d("[SE_LOCAL] loadLocalSavedEpisodes called")
+        val savedEpisodes = database.savedPodcastEpisodes(SongSortType.CREATE_DATE, true).firstOrNull() ?: emptyList()
+        timber.log.Timber.d("[SE_LOCAL] Found ${savedEpisodes.size} saved episodes")
+        savedEpisodes.forEachIndexed { index, ep ->
+            timber.log.Timber.d("[SE_LOCAL] Episode $index: id=${ep.song.id}, title=${ep.song.title}, isEpisode=${ep.song.isEpisode}, inLibrary=${ep.song.inLibrary}")
+        }
+        if (savedEpisodes.isNotEmpty()) {
+            // Convert local Song entities to SongItem format
+            val songItems = savedEpisodes.map { song ->
+                SongItem(
+                    id = song.song.id,
+                    title = song.song.title,
+                    artists = song.artists.map { Artist(it.id, it.name) },
+                    album = song.album?.let { com.alya.innertube.models.Album(it.id, it.title) },
+                    duration = song.song.duration,
+                    thumbnail = song.song.thumbnailUrl ?: "",
+                    explicit = song.song.explicit,
+                    endpoint = null,
+                )
+            }
+            timber.log.Timber.d("[SE_LOCAL] Converted to ${songItems.size} SongItems")
+            playlist.value = PlaylistItem(
+                id = playlistId,
+                title = "Episodes for Later",
+                author = null,
+                songCountText = "${songItems.size} episodes",
+                thumbnail = songItems.firstOrNull()?.thumbnail ?: "",
+                playEndpoint = null,
+                shuffleEndpoint = null,
+                radioEndpoint = null,
+            )
+            val filtered = applySongFilters(songItems)
+            timber.log.Timber.d("[SE_LOCAL] After filter: ${filtered.size} episodes, setting playlistSongs")
+            playlistSongs.value = filtered
+            _isLoading.value = false
+            timber.log.Timber.d("[SE_LOCAL] Done, isLoading=false")
+        } else {
+            timber.log.Timber.d("[SE_LOCAL] No saved episodes found")
+            _error.value = "No saved episodes"
+            _isLoading.value = false
+        }
+    }
+
+    private fun startProactiveBackgroundLoading() {
+        proactiveLoadJob?.cancel() // Cancel previous job if any
+        proactiveLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            var currentProactiveToken = continuation
+            while (currentProactiveToken != null && isActive) {
+                // If a manual loadMore is happening, pause proactive loading
+                if (_isLoadingMore.value) {
+                    // Wait until manual load is finished, then re-evaluate
+                    // This simple break and restart strategy from loadMoreSongs is preferred
+                    break 
+                }
+
+                YouTube.playlistContinuation(currentProactiveToken)
+                    .onSuccess { playlistContinuationPage ->
+                        val currentSongs = playlistSongs.value.toMutableList()
+                        currentSongs.addAll(playlistContinuationPage.songs)
+                        playlistSongs.value = applySongFilters(currentSongs)
+                        currentProactiveToken = playlistContinuationPage.continuation
+                        // Update the class-level continuation for manual loadMore if needed
+                        this@OnlinePlaylistViewModel.continuation = currentProactiveToken 
+                    }.onFailure { throwable ->
+                        reportException(throwable)
+                        currentProactiveToken = null // Stop proactive loading on error
+                    }
+            }
+            // If loop finishes because currentProactiveToken is null, all songs are loaded proactively.
+        }
+    }
+
+    fun loadMoreSongs() {
+        if (_isLoadingMore.value) return // Already loading more (manually)
+        
+        val tokenForManualLoad = continuation ?: return // No more songs to load
+
+        proactiveLoadJob?.cancel() // Cancel proactive loading to prioritize manual scroll
+        _isLoadingMore.value = true
+
+        viewModelScope.launch(Dispatchers.IO) {
+            YouTube.playlistContinuation(tokenForManualLoad)
+                .onSuccess { playlistContinuationPage ->
+                    val currentSongs = playlistSongs.value.toMutableList()
+                    currentSongs.addAll(playlistContinuationPage.songs)
+                    playlistSongs.value = applySongFilters(currentSongs)
+                    continuation = playlistContinuationPage.continuation
+                }.onFailure { throwable ->
+                    reportException(throwable)
+                }.also {
+                    _isLoadingMore.value = false
+                    // Resume proactive loading if there's still a continuation
+                    if (continuation != null && isActive) {
+                        startProactiveBackgroundLoading()
+                    }
+                }
+        }
+    }
+
+    /**
+     * Takes [songs] out of this playlist on YouTube, one at a time, and for each
+     * one YouTube accepts, off the screen and out of the copy saved in the
+     * library, if there is one. Only for the user's own playlists. Runs in the
+     * view model so leaving the page halfway does not leave the saved copy
+     * behind YouTube. Returns how many could not be removed; those stay.
+     */
+    suspend fun removeSongs(songs: List<SongItem>): Int =
+        viewModelScope.async(Dispatchers.IO) {
+            if (playlist.value?.isEditable != true || isPodcastPlaylist) return@async songs.size
+            var failed = 0
+            songs.forEach { song ->
+                val setVideoId = song.setVideoId
+                if (setVideoId == null) {
+                    failed++
+                    return@forEach
+                }
+                val removed = YouTube.removeFromPlaylist(playlistId, song.id, setVideoId)
+                    .onFailure { Timber.w(it, "removeSongs: YouTube refused %s", song.id) }
+                    .isSuccess
+                if (!removed) {
+                    failed++
+                    return@forEach
+                }
+                removedSetVideoIds.add(setVideoId)
+                playlistSongs.update { current -> current.filterNot { it.setVideoId == setVideoId } }
+                runCatching { removeFromSavedCopy(song.id, setVideoId) }
+                    .onFailure { Timber.w(it, "removeSongs: saved copy kept %s", song.id) }
+            }
+            failed
+        }.await()
+
+    // Same steps as Remove from playlist in a library playlist: the song goes
+    // to the end of the saved copy, then is deleted, so positions stay whole.
+    private suspend fun removeFromSavedCopy(songId: String, setVideoId: String) {
+        val saved = database.playlistByBrowseId(normalizedPlaylistId).firstOrNull()
+            ?: if (playlistId != normalizedPlaylistId) {
+                database.playlistByBrowseId(playlistId).firstOrNull()
+            } else {
+                null
+            }
+        val savedId = saved?.playlist?.id ?: return
+        val maps = database.playlistSongMaps(songId).filter { it.playlistId == savedId }
+        val map = maps.firstOrNull { it.setVideoId == setVideoId } ?: maps.firstOrNull() ?: return
+        database.withTransaction {
+            move(map.playlistId, map.position, Int.MAX_VALUE)
+            delete(map.copy(position = Int.MAX_VALUE))
+        }
+    }
+
+    fun retry() {
+        proactiveLoadJob?.cancel()
+        fetchInitialPlaylistData() // This will also restart proactive loading if applicable
+    }
+
+    // A playlist someone opened shows all of it: with "Hide video songs" on, a playlist of music
+    // videos said "The playlist is empty". That setting is for search results and radio.
+    private fun applySongFilters(songs: List<SongItem>): List<SongItem> =
+        songs
+            .filterNot { it.setVideoId != null && it.setVideoId in removedSetVideoIds }
+            .distinctBy { it.id }
+
+    override fun onCleared() {
+        super.onCleared()
+        proactiveLoadJob?.cancel()
+    }
+}

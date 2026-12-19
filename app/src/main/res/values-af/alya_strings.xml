@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_history">Plaaslik</string>
+    <string name="remote_history">Afstandsbediening</string>
+    <string name="charts">Grafieks</string>
+    <string name="back_button_desc">Terug</string>
+    <string name="album_cover_desc">Albumomslag</string>
+    <string name="top_music_videos">Top musiekvideo\'s</string>
+    <string name="trending">Tendens</string>
+    <string name="parsed_from_link">Ontleed vanaf skakel</string>
+    <string name="weeks">Weke</string>
+    <string name="months">Maande</string>
+    <string name="years">Yare</string>
+    <string name="player_design_radio">Radio</string>
+    <string name="whats_new_radio_player_title">\'n <annotation type="accent">Ouderwetse radio</annotation> speel jou liedjies</string>
+    <string name="whats_new_radio_player_desc">\'n Nuwe spelerontwerp: die omslag in sy venster, \'n skaalnaald wat die liedjie volg, een knop om te speel en te pouseer en een vir die volume.</string>
+    <string name="whats_new_core_player_designs_title"><annotation type="accent">Sewe spelerontwerpe</annotation> om van te kies</string>
+    <string name="whats_new_core_player_designs_desc">Klassiek, Ring, Volle omslag, Plaat, Kasset, Radio en Video Art, gekleur deur die liedjie.</string>
+    <string name="whats_new_import_title">Bring snitlyste uit <annotation type="accent">enige app</annotation></string>
+    <string name="whats_new_import_desc">Plak \'n skakel van Spotify, Apple Music, YouTube Music, JioSaavn, Deezer of Gaana. Alya herken die app en vind elke liedjie.</string>
+    <string name="import_spotify_reading">Lees tans die snitlys…</string>
+    <string name="import_spotify_done">%1$d van %2$d liedjies gevind.</string>
+    <string name="import_spotify_missing">Nie gevind nie: %1$s</string>
+    <string name="import_spotify_only_hundred">Spotify deel net die eerste 100 liedjies van \'n snitlys, so alles daarna is nie ingevoer nie.</string>
+    <string name="import_spotify_failed">Kon nie daardie snitlys lees nie. Kyk na die skakel, en dat die snitlys publiek is.</string>
+    <string name="import_spotify_csv_tip">Vir die hele lys, voer dit as \'n CSV-lêer uit (Exportify doen dit met jou eie Spotify-aanmelding), en gebruik dan Instellings › Rugsteun en herstel › Voer \'n CSV-snitlys in.</string>
+    <string name="import_playlist_any">Plak \'n snitlysskakel van Spotify, Apple Music, YouTube Music, JioSaavn, Deezer of Gaana.</string>
+    <string name="import_playlist_paste">Plak die skakel</string>
+    <string name="import_playlist_how">Maak die snitlys in die ander app oop, tik Deel en dan Kopieer skakel. Dit moet publiek wees.</string>
+    <string name="import_playlist_found">Skakel van %1$s. Tik Voer in om dit oor te bring.</string>
+    <string name="import_playlist_unknown">Dis nie \'n snitlys- of albumskakel van een van hierdie apps nie.</string>
+    <string name="import_playlist_checked">%1$d van %2$d nagegaan</string>
+    <string name="import_playlist_cut">%1$s deel net die eerste %2$d liedjies van hierdie lys, so alles daarna is nie ingevoer nie.</string>
+    <string name="import_playlist_other">Ander apps</string>
+    <string name="import_playlist_other_where">Voer die snitlys as \'n CSV-lêer uit daardie app uit (of met \'n webwerf soos TuneMyMusic), en gebruik dan Instellings › Rugsteun en herstel › Voer \'n CSV-snitlys in.</string>
+    <string name="import_playlist_other_desc">Tidal, Amazon Music en ander: voer die snitlys as \'n CSV-lêer uit en kies dit hier</string>
+    <string name="report_problem">Rapporteer \'n probleem</string>
+    <string name="hint_report_problem">Werk iets nie? Vertel my daarvan</string>
+    <string name="report_problem_body">Jy hoef niks te skryf nie. Die verslag bevat jou weergawe en foon, hoe die klank nou opgestel is en die app se onlangse log, sodat die probleem net daaruit gevind kan word. Skakels en rekeninge word weggelaat, en niks word gestuur tensy jy dit self stuur nie.</string>
+    <string name="report_problem_what">Wat is fout?</string>
+    <string name="report_kind_no_sound">Geen klank nie</string>
+    <string name="report_kind_wont_play">Liedjies wil nie speel nie</string>
+    <string name="report_kind_stops">Stop of slaan vanself oor</string>
+    <string name="report_kind_crash">Die app sluit of vries</string>
+    <string name="report_kind_other">Iets anders</string>
+    <string name="report_problem_show">Sien alles wat gestuur word</string>
+    <string name="report_problem_hide">Versteek die besonderhede</string>
+    <string name="report_problem_copied">Verslag gekopieer. Plak dit in jou boodskap, niks anders is nodig nie.</string>
+    <string name="report_problem_paste_in_issue">Verslag gekopieer. Plak dit in die beskrywingsblokkie.</string>
+    <string name="report_problem_email">Stuur dit as \'n e-pos</string>
+    <string name="report_problem_open">Maak die probleemlys oop</string>
+    <string name="report_problem_copy">Kopieer dit na die knipbord</string>
+    <string name="developer_more_apps">Meer apps deur my</string>
+    <string name="developer_app_blazix">Video\'s sonder advertensies, aflyn en in \'n venster</string>
+    <string name="developer_app_blazbuds">Beheer jou draadlose oorfone</string>
+    <string name="developer_app_fitevo">Fiksheid, kos en oefeninge met KI</string>
+</resources>

@@ -1,0 +1,139 @@
+/**
+ * Alya Project (C) 2026
+ * Licensed under GPL-3.0 | See NOTICE for contributors
+ *
+ * Backs the "Yours" tab: personal home rails (recently played, recommended,
+ * playlists, favorite artists) sourced from the local library, plus the
+ * logged-in account's YouTube playlists and Mood & Genres from the network.
+ */
+
+package com.alya.music.viewmodels
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.datasource.cache.Cache
+import com.alya.innertube.YouTube
+import com.alya.innertube.models.PlaylistItem
+import com.alya.innertube.pages.MoodAndGenres
+import com.alya.innertube.utils.completed
+import com.alya.music.constants.HiddenSongIdsKey
+import com.alya.music.db.MusicDatabase
+import com.alya.music.di.DownloadCache
+import com.alya.music.di.PlayerCache
+import com.alya.music.db.entities.Artist
+import com.alya.music.db.entities.Playlist
+import com.alya.music.db.entities.Song
+import com.alya.music.utils.dataStore
+import com.alya.music.utils.reportException
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class YoursViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    database: MusicDatabase,
+    @PlayerCache private val playerCache: Cache,
+    @DownloadCache private val downloadCache: Cache,
+) : ViewModel() {
+
+    // Recently played: distinct songs from the play-event log, newest first.
+    // Asks for those fifteen only: reading the whole play history with each song's details, again
+    // at every change to the song table, held thousands of rows in memory for fifteen covers.
+    val recentlyPlayed = database.recentlyPlayedSongs(limit = 15)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Recommended: locally-derived quick picks, minus songs hidden with "Don't play this song".
+    val recommended = combine(
+        database.quickPicks(),
+        context.dataStore.data.map { it[HiddenSongIdsKey] ?: emptySet() },
+    ) { songs, hidden -> songs.filterNot { it.id in hidden }.take(15) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Liked songs: the Favorites card shows only their number and a cover.
+    val likedSongCount = database.likedSongsCount()
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    // Up-to-4 cover thumbnails for the system-playlist cards (Library landing), read as just the
+    // covers: whole lists of thousands of songs for four pictures ran the app out of memory.
+    val likedThumbnails = database.likedSongThumbnails()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val downloadedThumbnails = database.downloadedSongThumbnails()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val uploadedThumbnails = database.uploadedSongThumbnails()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val localThumbnails = database.localSongThumbnails()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val localSongCount = database.localSongCount()
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+    val topThumbnails = database
+        .mostPlayedSongs(fromTimeStamp = java.time.LocalDateTime.of(1970, 1, 1, 0, 0), limit = 4)
+        .map { it.mapNotNull(Song::thumbnailUrl).take(4) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Cached covers: scanned once from the player/download caches.
+    val cachedThumbnails = MutableStateFlow<List<String>>(emptyList())
+
+    // Trending = most-played songs & artists (drives the Yours "Trending" rail).
+    val trendingSongs = database
+        .mostPlayedSongs(fromTimeStamp = java.time.LocalDateTime.of(1970, 1, 1, 0, 0), limit = 12)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val trendingArtists = database
+        .mostPlayedArtists(fromTimeStamp = java.time.LocalDateTime.of(1970, 1, 1, 0, 0), limit = 12)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Local playlists, most-recently-updated first.
+    val playlists: kotlinx.coroutines.flow.StateFlow<List<Playlist>> =
+        database.playlistsByUpdatedDateAsc()
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Followed/subscribed artists.
+    val favoriteArtists: kotlinx.coroutines.flow.StateFlow<List<Artist>> =
+        database.artistsBookmarkedByCreateDateAsc()
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // The signed-in account's YouTube Music playlists (null until loaded).
+    val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
+
+    // Mood & Genres browse tiles (null until loaded).
+    val moodAndGenres = MutableStateFlow<List<MoodAndGenres>?>(null)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (YouTube.cookie != null) {
+                YouTube.library("FEmusic_liked_playlists").completed().onSuccess { page ->
+                    accountPlaylists.value = page.items
+                        .filterIsInstance<PlaylistItem>()
+                        .filterNot { it.id == "SE" }
+                }.onFailure { reportException(it) }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            YouTube.moodAndGenres().onSuccess {
+                moodAndGenres.value = it
+            }.onFailure { reportException(it) }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            // Retry briefly — the caches may still be warming up when the VM loads.
+            repeat(5) {
+                val ids = (playerCache.keys + downloadCache.keys).toList()
+                if (ids.isNotEmpty()) {
+                    val covers = database.newestDownloadCovers(ids, limit = 4)
+                    if (covers.isNotEmpty()) {
+                        cachedThumbnails.value = covers
+                        return@launch
+                    }
+                }
+                kotlinx.coroutines.delay(600)
+            }
+        }
+    }
+}

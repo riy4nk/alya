@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_history">លើឧបករណ៍</string>
+    <string name="charts">តារាង</string>
+    <string name="back_button_desc">ត្រឡប់ក្រោយ</string>
+    <string name="album_cover_desc">គម្របអាល់ប៊ុម</string>
+    <string name="top_music_videos">វីដេអូចម្រៀងពេញនិយម</string>
+    <string name="trending">កំពុងពេញនិយម</string>
+    <string name="weeks">សប្តាហ៍</string>
+    <string name="months">ខែ</string>
+    <string name="years">ឆ្នាំ</string>
+    <string name="continuous">បន្តជាប់គ្នា</string>
+    <string name="liked">ចូលចិត្ត</string>
+    <string name="offline">បានទាញយក</string>
+    <string name="time_transfer_target_song">Brano di destinazione</string>
+    <string name="time_transfer_listen_time_label">Tempo d\'ascolto:</string>
+    <string name="time_transfer_convert">Convertire</string>
+    <string name="song_dropdown_more_results">Scrivi ancora per restringere i risultati (%d in più)</string>
+    <string name="player_design_radio">វិទ្យុ</string>
+    <string name="whats_new_radio_player_title"><annotation type="accent">វិទ្យុបុរាណ</annotation>ចាក់បទចម្រៀងរបស់អ្នក</string>
+    <string name="whats_new_radio_player_desc">ការរចនាកម្មវិធីចាក់ថ្មី៖ គម្របនៅក្នុងបង្អួចរបស់វា ម្ជុលផ្ទាំងរលកដែលដើរតាមបទចម្រៀង ប៊ូតុងមួយសម្រាប់ចាក់ និងផ្អាក និងមួយទៀតសម្រាប់កម្រិតសំឡេង។</string>
+    <string name="whats_new_core_player_designs_title"><annotation type="accent">ការរចនាកម្មវិធីចាក់ប្រាំពីរ</annotation>សម្រាប់ជ្រើសរើស</string>
+    <string name="whats_new_core_player_designs_desc">បុរាណ ចិញ្ចៀន រូបភាពពេញ ថាស កាសែត វិទ្យុ និង Video Art ដែលមានពណ៌តាមបទចម្រៀង។</string>
+    <string name="whats_new_import_title">នាំបញ្ជីចាក់មកពី<annotation type="accent">កម្មវិធីណាក៏បាន</annotation></string>
+    <string name="whats_new_import_desc">បិទភ្ជាប់តំណពី Spotify, Apple Music, YouTube Music, JioSaavn, Deezer ឬ Gaana។ Alya ស្គាល់កម្មវិធី ហើយរកឃើញបទចម្រៀងគ្រប់បទ។</string>
+    <string name="import_spotify_reading">កំពុងអានបញ្ជីចាក់…</string>
+    <string name="import_spotify_done">រកឃើញ %1$d នៃ %2$d បទ។</string>
+    <string name="import_spotify_missing">រកមិនឃើញ៖ %1$s</string>
+    <string name="import_spotify_only_hundred">Spotify ចែករំលែកតែ 100 បទដំបូងនៃបញ្ជីចាក់ប៉ុណ្ណោះ ដូច្នេះបទបន្ទាប់ពីនោះមិនត្រូវបាននាំចូលទេ។</string>
+    <string name="import_spotify_failed">មិនអាចអានបញ្ជីចាក់នោះបានទេ។ សូមពិនិត្យតំណ ហើយប្រាកដថាបញ្ជីចាក់ជាសាធារណៈ។</string>
+    <string name="import_spotify_csv_tip">សម្រាប់បញ្ជីទាំងមូល សូមនាំចេញវាជាឯកសារ CSV (Exportify ធ្វើវាដោយប្រើការចូល Spotify របស់អ្នកផ្ទាល់) រួចប្រើ ការកំណត់ › បម្រុងទុក និងស្ដារ › នាំចូលបញ្ជីចាក់ CSV។</string>
+    <string name="import_playlist_any">បិទភ្ជាប់តំណបញ្ជីចាក់ពី Spotify, Apple Music, YouTube Music, JioSaavn, Deezer ឬ Gaana។</string>
+    <string name="import_playlist_paste">បិទភ្ជាប់តំណ</string>
+    <string name="import_playlist_how">នៅក្នុងកម្មវិធីផ្សេងនោះ បើកបញ្ជីចាក់ ចុច ចែករំលែក រួចចុច ចម្លងតំណ។ វាត្រូវតែជាសាធារណៈ។</string>
+    <string name="import_playlist_found">តំណពី %1$s។ ចុច នាំចូល ដើម្បីយកវាមក។</string>
+    <string name="import_playlist_unknown">នេះមិនមែនជាតំណបញ្ជីចាក់ ឬអាល់ប៊ុមពីកម្មវិធីណាមួយក្នុងចំណោមកម្មវិធីទាំងនេះទេ។</string>
+    <string name="import_playlist_checked">បានពិនិត្យ %1$d នៃ %2$d</string>
+    <string name="import_playlist_cut">%1$s ចែករំលែកតែ %2$d បទដំបូងនៃបញ្ជីនេះប៉ុណ្ណោះ ដូច្នេះបទបន្ទាប់ពីនោះមិនត្រូវបាននាំចូលទេ។</string>
+    <string name="import_playlist_other">កម្មវិធីផ្សេងទៀត</string>
+    <string name="import_playlist_other_where">នាំចេញបញ្ជីចាក់ជាឯកសារ CSV ពីកម្មវិធីនោះ (ឬពីគេហទំព័រដូចជា TuneMyMusic) រួចប្រើ ការកំណត់ › បម្រុងទុក និងស្ដារ › នាំចូលបញ្ជីចាក់ CSV។</string>
+    <string name="import_playlist_other_desc">Tidal, Amazon Music និងផ្សេងទៀត៖ នាំចេញបញ្ជីចាក់ជាឯកសារ CSV ហើយជ្រើសរើសវានៅទីនេះ</string>
+    <string name="report_problem">រាយការណ៍បញ្ហា</string>
+    <string name="hint_report_problem">មានអ្វីមិនដំណើរការមែនទេ? ប្រាប់ខ្ញុំមក</string>
+    <string name="report_problem_body">អ្នកមិនចាំបាច់សរសេរអ្វីទេ។ របាយការណ៍មានកំណែ និងទូរសព្ទរបស់អ្នក របៀបដែលសំឡេងត្រូវបានកំណត់ពេលនេះ និងកំណត់ហេតុថ្មីៗរបស់កម្មវិធី ដូច្នេះអាចរកឃើញបញ្ហាបានពីវាតែមួយមុខ។ តំណ និងគណនីមិនត្រូវបានដាក់បញ្ចូលទេ ហើយគ្មានអ្វីត្រូវបានផ្ញើទេ លុះត្រាតែអ្នកផ្ញើវាដោយខ្លួនឯង។</string>
+    <string name="report_problem_what">មានបញ្ហាអ្វី?</string>
+    <string name="report_kind_no_sound">គ្មានសំឡេង</string>
+    <string name="report_kind_wont_play">បទចម្រៀងមិនចាក់</string>
+    <string name="report_kind_stops">ឈប់ ឬរំលងដោយខ្លួនឯង</string>
+    <string name="report_kind_crash">កម្មវិធីបិទ ឬគាំង</string>
+    <string name="report_kind_other">បញ្ហាផ្សេងទៀត</string>
+    <string name="report_problem_show">មើលអ្វីៗទាំងអស់ដែលត្រូវផ្ញើ</string>
+    <string name="report_problem_hide">លាក់ព័ត៌មានលម្អិត</string>
+    <string name="report_problem_copied">បានចម្លងរបាយការណ៍។ បិទភ្ជាប់វាក្នុងសាររបស់អ្នក មិនត្រូវការអ្វីផ្សេងទៀតទេ។</string>
+    <string name="report_problem_paste_in_issue">បានចម្លងរបាយការណ៍។ បិទភ្ជាប់វាទៅក្នុងប្រអប់ការពិពណ៌នា។</string>
+    <string name="report_problem_email">ផ្ញើជាអ៊ីមែល</string>
+    <string name="report_problem_open">បើកកន្លែងតាមដានបញ្ហា</string>
+    <string name="report_problem_copy">ចម្លងទៅក្ដារតម្បៀតខ្ទាស់</string>
+    <string name="developer_more_apps">កម្មវិធីផ្សេងទៀតរបស់ខ្ញុំ</string>
+    <string name="developer_app_blazix">វីដេអូគ្មានពាណិជ្ជកម្ម អហ្វឡាញ និងក្នុងផ្ទាំងតូច</string>
+    <string name="developer_app_blazbuds">គ្រប់គ្រងកាសឥតខ្សែរបស់អ្នក</string>
+    <string name="developer_app_fitevo">ហាត់ប្រាណ អាហារ និងលំហាត់ជាមួយ AI</string>
+</resources>
