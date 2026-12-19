@@ -29,8 +29,8 @@ val debugKeystorePassword = System.getenv("ALYA_DEBUG_KEYSTORE_PASSWORD")?.takeI
 /**
  * Release signing credentials, from the environment or local.properties.
  *
- * Null when they are not set anywhere, which is the signal to sign with the
- * debug keystore instead of failing the build.
+ * Release and beta builds deliberately require the release keystore. They must
+ * never fall back to a debug certificate, because that would break updates.
  */
 fun releaseSecret(name: String): String? =
     (System.getenv(name) ?: localProperties.getProperty(name))?.takeIf { it.isNotBlank() }
@@ -228,6 +228,17 @@ android {
             // when the installed app was signed with a different certificate.
             // Missing keystore credentials must fail the release packaging task.
             signingConfig = signingConfigs.getByName("release")
+        }
+        create("beta") {
+            // Beta is installed alongside stable Alya, but beta updates must keep
+            // using the same release certificate from build to build.
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            isDebuggable = false
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName("release")
+            resValue("string", "app_name", "Alya Beta")
         }
         debug {
             if (applicationIdOverride == null) {
