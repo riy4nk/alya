@@ -64,10 +64,27 @@ internal object LocalIsrcReader {
         file.readFully(header)
         val major = header[3].toInt() and 0xff
         if (major !in 2..4) return ""
+        val flags = header[5].toInt() and 0xff
         val tagSize = synchsafe(header, 6)
         if (tagSize <= 0 || tagSize > file.length() - 10) return ""
         var pos = 10L
         val end = pos + tagSize
+        // ID3v2.3/v2.4 may prepend an extended header before the frames.
+        if ((flags and 0x40) != 0) {
+            if (major == 2 || pos + 4 > end) return ""
+            val ext = ByteArray(4)
+            file.seek(pos)
+            file.readFully(ext)
+            if (major == 3) {
+                val extSize = int32(ext, 0)
+                if (extSize < 0 || extSize > end - pos - 4) return ""
+                pos += 4L + extSize
+            } else {
+                val extSize = synchsafe(ext, 0)
+                if (extSize < 4 || extSize > end - pos) return ""
+                pos += extSize
+            }
+        }
         var frames = 0
         val frameHeaderSize = if (major == 2) 6 else 10
         while (pos + frameHeaderSize <= end && frames++ < 4096) {
@@ -269,7 +286,7 @@ internal object LocalIsrcReader {
         if (offset < 0 || parentEnd - offset < 8) return null
         val header = readMp4Bytes(file, offset, 8)
         val size32 = int32(header, 0).toLong() and 0xffffffffL
-        val type = header.copyOfRange(4, 8).toString(Charsets.US_ASCII)
+        val type = header.copyOfRange(4, 8).toString(Charsets.ISO_8859_1)
         var size = size32
         var headerSize = 8L
         if (size32 == 1L) {
