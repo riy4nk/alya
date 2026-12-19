@@ -581,7 +581,6 @@ fun AccountSettings(
 
             Spacer(Modifier.height(18.dp))
 
-            com.alya.music.ui.component.DeveloperApps()
 
             Spacer(Modifier.height(10.dp))
 
