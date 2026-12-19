@@ -61,4 +61,21 @@ class LrcRedMatcherTest {
 
         assertNull(result)
     }
+    @Test
+    fun `matches artist names with diacritics normalized`() {
+        val tracks = listOf(
+            LrcRedTrack("USABC2400003", "Halo", "Beyonce", duration = 261.0),
+        )
+
+        val result = LrcRedMatcher.selectBest(
+            tracks = tracks,
+            title = "Halo",
+            artist = "Beyoncé",
+            album = null,
+            durationSeconds = 261,
+        )
+
+        assertEquals("USABC2400003", result?.isrc)
+    }
+
 }
