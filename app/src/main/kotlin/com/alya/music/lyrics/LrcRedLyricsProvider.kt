@@ -39,7 +39,7 @@ internal data class LrcRedTrack(
 internal object LrcRedMatcher {
     private val isrcPattern = Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$")
     private val versionMarker = Regex(
-        "\\([^)]*(remaster|album version|mono|stereo|live|edit)[^)]*\\)|\\[[^]]*(remaster|album version|mono|stereo|live|edit)[^]]*\\]",
+        "\\([^)]*(remaster|album version|mono|stereo)[^)]*\\)|\\[[^]]*(remaster|album version|mono|stereo)[^]]*\\]",
         RegexOption.IGNORE_CASE,
     )
 
