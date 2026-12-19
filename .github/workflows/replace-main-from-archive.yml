@@ -56,4 +56,4 @@ jobs:
             exit 0
           fi
           git commit -m "Replace Alya main with blazify-assets main archive"
-          git push origin HEAD:main
+          git push --force origin HEAD:main
