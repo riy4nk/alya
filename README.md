@@ -336,25 +336,6 @@ this project belong to their respective owners.
 
 ---
 
-## Support ☕
-
-<details>
-<summary><b>Buy me a coffee</b></summary>
-
-If Alya made your day a little better, you can buy me a coffee.
-
-<div align="center">
-
-<img src="docs/assets/coffee-qr.png" width="200" alt="QR code to support Alya" />
-
-**Scan to support Alya**
-
-</div>
-
-</details>
-
----
-
 ## License
 
 Released under the **[GNU General Public License v3.0](LICENSE)**. See [NOTICE](NOTICE).
