@@ -340,10 +340,10 @@
         <string name="genres">Genres</string>
 <string name="all_genres">All genres</string>
     <string name="fewer_genres">Fewer genres</string>
-    <string name="developer_heading">Tentang pengembang</string>
+    <string name="developer_heading">About the developer</string>
     <string name="developer_name" translatable="false">riyank azis</string>
-    <string name="developer_role">Pengembang independen</string>
-    <string name="developer_role_short">Pengembang</string>
+    <string name="developer_role">Independent developer</string>
+    <string name="developer_role_short">Developer</string>
     <string name="developer_star">Star</string>
     <string name="update_check_idle">Tap to check</string>
     <string name="update_check_running">Checking\u2026</string>
@@ -1297,8 +1297,8 @@
     <string name="no_recently_played">No recently played songs yet.</string>
     <string name="no_recommendations">No recommendations yet.</string>
     <!-- About page -->
-    <string name="about_developer_role">Pengembang independen</string>
-    <string name="about_me_body">Saya riyank azis, pengembang independen di balik Alya. Saya membangun aplikasi ini dengan Kotlin dan Jetpack Compose, dengan fokus pada pengalaman mendengarkan musik yang nyaman, cepat, dan personal. Alya terus saya kembangkan secara terbuka berdasarkan ide, masukan, dan laporan dari komunitas. Terima kasih telah menggunakan dan mendukung Alya.</string>
+    <string name="about_developer_role">Independent developer</string>
+    <string name="about_me_body">I’m riyank azis, the independent developer behind Alya. I build this app with Kotlin and Jetpack Compose, focusing on a comfortable, fast, and personal music listening experience. Alya continues to evolve through community ideas, feedback, and bug reports. Thank you for using and supporting Alya.</string>
     <string name="made_with_love">Dikembangkan oleh riyank azis</string>
     <string name="about_open_source">Free and open source under GPL-3.0</string>
     <string name="arrange">Arrange</string>
