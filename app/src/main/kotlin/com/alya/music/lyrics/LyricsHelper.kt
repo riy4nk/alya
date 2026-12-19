@@ -357,7 +357,7 @@ constructor(
         // by duration AND title before accepting (Paxsenix scores Apple Music
         // results; LrcLib matches duration strictly). Everything else is fuzzy
         // keyword search and can return wrong-song lyrics (KuGou, LyricsPlus).
-        private val TRUSTED_PROVIDERS = setOf("Paxsenix", "LrcLib", "BetterLyrics", "YouTube", "YouTubeSubtitle")
+        private val TRUSTED_PROVIDERS = setOf("Paxsenix", "LrcRed", "LrcLib", "BetterLyrics", "YouTube", "YouTubeSubtitle")
 
         // Trusted sources that look the song up by the exact YouTube video id that's
         // playing, so they CANNOT return a different same-named song. Preferred over
