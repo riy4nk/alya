@@ -1,6 +1,6 @@
 /**
  * Reads an embedded ISRC from a local audio file before falling back to
- * title/artist search. Supports the common ID3 and Vorbis-comment containers.
+ * title/artist search. Supports ID3v2 and FLAC Vorbis-comment metadata.
  */
 package com.alya.music.lyrics
 
@@ -83,7 +83,7 @@ internal object LocalIsrcReader {
             }
             val headerSize = if (major == 2) 6 else 10
             if (size <= 0 || size > end - pos - headerSize) break
-            if (frameId == if (major == 2) "TRC" else "TSRC") {
+            if (frameId == (if (major == 2) "TRC" else "TSRC")) {
                 val payload = ByteArray(minOf(size, 4096))
                 file.seek(pos + headerSize)
                 file.readFully(payload)
