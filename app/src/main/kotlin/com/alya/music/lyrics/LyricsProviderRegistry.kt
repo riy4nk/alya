@@ -29,7 +29,10 @@ object LyricsProviderRegistry {
         if (orderString.isBlank()) {
             return getDefaultProviderOrder()
         }
-        val savedOrder = orderString.split(",").map { it.trim() }.filter { it in providerNames }.distinct()\n        // Older installs have a saved provider order without providers added later.\n        // Keep the user order, then append any newly registered providers.\n        return savedOrder + providerNames.filterNot { it in savedOrder }
+        val savedOrder = orderString.split(",").map { it.trim() }.filter { it in providerNames }.distinct()
+        // Older installs have a saved provider order without providers added later.
+        // Keep the user order, then append any newly registered providers.
+        return savedOrder + providerNames.filterNot { it in savedOrder }
     }
 
     fun serializeProviderOrder(providers: List<String>): String {
