@@ -17,24 +17,21 @@ data class ListenTogetherServer(
     val operator: String
 )
 
-// Alya's own server comes first and is the default. The community server
-// it borrowed until now allows only clients on its list to host rooms, and
-// since September Alya was not on it: every "Create room" was refused.
-// The Meowery stays as a choice — joining its rooms still works from here.
 object ListenTogetherServers {
+    // Keep Alya on the same Listen Together endpoints and default server as Rymusix.
     private const val ServersJson = """
         [
-          {
-            "name": "Alya",
-            "url": "wss://alya-together.onrender.com/ws",
-            "location": "Singapore",
-            "operator": "riyank azis"
-          },
           {
             "name": "The Meowery",
             "url": "wss://metroserverx.meowery.eu/ws",
             "location": "Poland",
             "operator": "Nyx"
+          },
+          {
+            "name": "Blazify",
+            "url": "wss://blazify-together.onrender.com/ws",
+            "location": "Singapore",
+            "operator": "Rajendra Pandey"
           }
         ]
     """
