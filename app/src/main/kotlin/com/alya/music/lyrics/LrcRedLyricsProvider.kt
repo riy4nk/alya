@@ -13,6 +13,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
@@ -38,7 +39,7 @@ internal data class LrcRedTrack(
 internal object LrcRedMatcher {
     private val isrcPattern = Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$")
     private val versionMarker = Regex(
-        """[\\(\\[][^\\)\\]]*(remaster|album version|mono|stereo|live|edit)[^\\)\\]]*[\\)\\]]""",
+        "\\([^)]*(remaster|album version|mono|stereo|live|edit)[^)]*\\)|\\[[^]]*(remaster|album version|mono|stereo|live|edit)[^]]*\\]",
         RegexOption.IGNORE_CASE,
     )
 
@@ -161,8 +162,8 @@ object LrcRedLyricsProvider : LyricsProvider {
 
         val search = client.get("$BASE_URL/search.json") {
             parameter("q", "$artist $title")
-            headers.append("Accept", "application/json")
-            headers.append("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
+            header("Accept", "application/json")
+            header("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
         }
         if (search.status != HttpStatusCode.OK) {
             throw IllegalStateException("lrc.red search returned HTTP ${search.status.value}")
@@ -173,7 +174,7 @@ object LrcRedLyricsProvider : LyricsProvider {
             ?: throw IllegalStateException("No sufficiently close lrc.red track match")
 
         val response = client.get("$BASE_URL/s/${selected.isrc.trim().uppercase()}.ttml") {
-            headers.append("Accept", "application/ttml+xml, application/xml, text/xml")
+            header("Accept", "application/ttml+xml, application/xml, text/xml")
             headers.append("User-Agent", "Alya/lyrics (https://github.com/riy4nk/alya)")
         }
         if (response.status != HttpStatusCode.OK) {
