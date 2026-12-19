@@ -353,11 +353,6 @@
     <string name="developer_bio">I build Alya on my own, in the open. It began because I wanted a music player that looked the way I thought one should, and people kept asking me for a copy. What goes into each version is mostly what people tell me is broken or missing.</string>
     <string name="developer_website">Website</string>
     <string name="developer_github">GitHub</string>
-    <string name="developer_more_apps">More apps by me</string>
-    <string name="developer_app_blazix">Videos with no ads, offline and in a popup</string>
-    <string name="developer_app_blazbuds">Control your wireless earbuds</string>
-    <string name="developer_app_fitevo">Fitness, food and workouts with AI</string>
-    <string name="developer_website_url" translatable="false">https://rajendrapandey.info.np</string>
     <string name="developer_github_url" translatable="false">https://github.com/riy4nk</string>
     <string name="alya_repo_url" translatable="false">https://github.com/riy4nk/alya</string>
     <string name="current_version">Current version</string>
@@ -1303,9 +1298,7 @@
     <string name="no_recommendations">No recommendations yet.</string>
     <!-- About page -->
     <string name="about_developer_role">Developer</string>
-    <string name="about_me_body">I\'m riyank azis, an independent app developer from Nepal who loves turning ideas into polished, everyday experiences. Alya is my take on music streaming: fast, beautiful and personal, crafted from the ground up with Kotlin and Jetpack Compose. I care about the little details that make an app feel effortless, and I\'m always tinkering to make it better. Thanks for being here and letting my work be part of your day.</string>
-    <string name="buy_me_a_coffee">Buy me a coffee</string>
-    <string name="coffee_dialog_subtitle">Scan the code to support Alya</string>
+    <string name="about_me_body">Saya riyank azis, pengembang independen di balik Alya. Saya membangun aplikasi ini dengan Kotlin dan Jetpack Compose, dengan fokus pada pengalaman mendengarkan musik yang nyaman, cepat, dan personal. Alya terus saya kembangkan secara terbuka berdasarkan ide, masukan, dan laporan dari komunitas. Terima kasih telah menggunakan dan mendukung Alya.</string>
     <string name="made_with_love">Dikembangkan oleh riyank azis</string>
     <string name="about_open_source">Free and open source under GPL-3.0</string>
     <string name="arrange">Arrange</string>
