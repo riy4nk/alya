@@ -112,8 +112,8 @@ object KuGou {
 
     private fun tokenSimilarity(left: String, right: String): Double {
         fun tokens(value: String) = value.lowercase()
-            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
-            .split(Regex("\\\\s+"))
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .split(Regex("\\s+"))
             .filter { it.length > 1 }
             .toSet()
         val a = tokens(left)
