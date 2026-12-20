@@ -93,21 +93,7 @@ private val testingAll get() = BuildConfig.FORCE_FESTIVAL == "all"
 
 /** Today's festival here, or null: none today, none in this country, or switched off. */
 @Composable
-fun rememberActiveFestival(): Festival? {
-    val context = LocalContext.current
-    val enabled by rememberPreference(FestivalTouchesKey, true)
-    val chosenCountry by rememberPreference(ContentCountryKey, SYSTEM_DEFAULT)
-    if (testingAll) return Festival.entries[testIndex.intValue % Festival.entries.size]
-    if (!enabled) return null
-    // Keyed on the date too, so an app left open overnight dresses the logo on the first festival day.
-    val today = LocalDate.now()
-    return remember(chosenCountry, today) {
-        // Test copies can be built to pretend it is a festival day (-PforceFestival=diwali);
-        // the copies people install are built without it.
-        Festival.entries.firstOrNull { it.id == BuildConfig.FORCE_FESTIVAL }
-            ?: Festival.on(today, festivalCountry(context, chosenCountry.takeUnless { it == SYSTEM_DEFAULT }))
-    }
-}
+fun rememberActiveFestival(): Festival? = null
 
 /**
  * The Home logo in festival dress, moving, at exactly the logo's own size: the decoration lives
