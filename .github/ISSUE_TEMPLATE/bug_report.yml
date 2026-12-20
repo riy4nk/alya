@@ -38,18 +38,17 @@ body:
     attributes:
       label: Alya version
       description: Found in Settings › About.
-      placeholder: e.g. 9.13.3
+      placeholder: e.g. v1.31.0
 
   - type: dropdown
     id: source
     attributes:
       label: Where did you download it?
       options:
-        - GitHub releases
-        - F-Droid or IzzyOnDroid
-        - APKPure
-        - Appteka
-        - Somewhere else, or not sure
+        - GitHub Releases
+        - Built it myself
+        - Another source
+        - Not sure
 
   - type: input
     id: device
