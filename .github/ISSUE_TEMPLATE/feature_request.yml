@@ -8,7 +8,7 @@ body:
       value: |
         Good ideas often come from people who use the app every day, so thank you.
 
-        Before writing, have a quick look at the [roadmap ideas](https://github.com/riy4nk/alya/discussions/categories/ideas). If yours is already there, an upvote on it counts for more than a new request, because the most wanted ideas get built first.
+        Before submitting, check the open feature requests in the issue tracker to see whether the idea has already been suggested.
 
   - type: textarea
     id: idea
@@ -30,7 +30,7 @@ body:
     attributes:
       label: Seen it in another app?
       description: Naming the app helps show how it could work.
-      placeholder: e.g. SimpMusic, Spotify, Apple Music
+      placeholder: e.g. Spotify, Apple Music
 
   - type: checkboxes
     id: help
