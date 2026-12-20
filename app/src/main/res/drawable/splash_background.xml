@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cold-start fallback: the Rymusix logo mark on Alya's existing dark surface. -->
+<!-- Pre-Android 12 cold-start fallback using the exact AL monogram paths from docs/assets/alya-music-icon.svg. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
     <item
         android:width="112dp"
         android:height="112dp"
-        android:drawable="@mipmap/ic_launcher_fg_rymusix"
+        android:drawable="@drawable/alya_icon_foreground"
         android:gravity="center" />
 </layer-list>
