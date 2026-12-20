@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Branded cold-start background, using the same Alya mark as the launcher icon. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#1C1B21" />
+    <item android:drawable="@color/ic_launcher_background" />
     <item
         android:width="112dp"
         android:height="112dp"
