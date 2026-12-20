@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Window background for the cold-start splash: pure black with the Alya
-     glyph centred, so the very first frame is already branded instead of blank.
-     The animated Compose splash takes over from here. -->
+<!-- Branded cold-start background, using the same Alya mark as the launcher icon. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item android:drawable="#1C1B21" />
     <item
-        android:width="96dp"
-        android:height="96dp"
-        android:drawable="@drawable/blaze_logo"
+        android:width="112dp"
+        android:height="112dp"
+        android:drawable="@drawable/alya_logo_dark_transparent"
         android:gravity="center" />
 </layer-list>

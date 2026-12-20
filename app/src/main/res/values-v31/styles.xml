@@ -11,12 +11,10 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- Android 12+: the system launch screen plays the logo's story while the app loads,
-         instead of a still icon; MainActivity glides it into Home's header when Home is ready. -->
+    <!-- Android 12+: show the same Alya brand mark used by the launcher icon. -->
     <style name="Theme.Alya.Splash" parent="Theme.Alya">
-        <item name="android:windowBackground">#000000</item>
-        <item name="android:windowSplashScreenBackground">#000000</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
-        <item name="android:windowSplashScreenAnimationDuration">750</item>
+        <item name="android:windowBackground">#1C1B21</item>
+        <item name="android:windowSplashScreenBackground">#1C1B21</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/alya_logo_dark_transparent</item>
     </style>
 </resources>

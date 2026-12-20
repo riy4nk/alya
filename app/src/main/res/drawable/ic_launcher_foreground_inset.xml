@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive-icon foreground: the Alya glyph inset inside the 108dp canvas so it
-     sits within the safe zone instead of running to the tile edges. -->
+<!-- Use Alya's current transparent brand mark inside Android's adaptive-icon safe zone. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:drawable="@mipmap/ic_launcher_fg_blaze"
+        android:drawable="@drawable/alya_logo_dark_transparent"
         android:left="12dp"
         android:top="12dp"
         android:right="12dp"
