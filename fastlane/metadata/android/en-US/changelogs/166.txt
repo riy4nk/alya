@@ -1,3 +1,5 @@
-New: turn lyrics into a video to share (your photos, Choose part, your own style), import playlists from Spotify, Apple Music, YouTube Music, JioSaavn, Deezer or Gaana with one link, Wrapped and a year video, a For you home in Android Auto, a new Alya Together page, and 18 more languages.
+Version 1.30.0
 
-Fixed: songs stopping during a crossfade, music stopping between songs on Android 17, Android Auto loading, offline covers on the lock screen, and crashes on older phones.
+Expanded playback, discovery and personalization: streaming, downloads, local music, offline search, smart caching, queue and radio controls, playlist imports, charts and recommendations. Adds EQ, 3D sound, player themes, Android Auto, widgets, multiple accounts, Listen Together, Wrapped, scrobbling, synced lyrics and lyric videos.
+
+Improves playback, artwork, search and stability. Refines header branding and Home preview. Lyrics priority: LrcRed → Paxsenix → Better Lyrics.
