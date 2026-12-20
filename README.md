@@ -1,7 +1,3 @@
-<div align="center">
-
-<img src="docs/assets/logo-tight.png" width="120" alt="Alya logo" />
-
 # Alya 🎧
 
 **A free, open-source music player for Android. No ads of its own and no tracking. Google sign-in is optional.**
@@ -10,7 +6,7 @@
 
 **Download it now:** one click, straight from the newest release.
 
-<a href="https://github.com/riy4nk/alya/releases/latest"><img src="docs/assets/buttons/get-android.png" width="130" alt="Download for Android" /></a> <a href="https://github.com/riy4nk/alya-ios/releases/latest"><img src="docs/assets/buttons/get-iphone.png" width="130" alt="Download for iPhone" /></a> <a href="https://github.com/riy4nk/alya-desktop/releases/latest"><img src="docs/assets/buttons/get-windows.png" width="130" alt="Download for Windows" /></a> <a href="https://github.com/riy4nk/alya-desktop/releases/latest"><img src="docs/assets/buttons/get-linux.png" width="130" alt="Download for Linux" /></a>
+[Download for Android](https://github.com/riy4nk/alya/releases/latest) [Download for iPhone](https://github.com/riy4nk/alya-ios/releases/latest) [Download for Windows](https://github.com/riy4nk/alya-desktop/releases/latest) [Download for Linux](https://github.com/riy4nk/alya-desktop/releases/latest)
 
 For phones without Google services, use `Alya.apk` from the
 [latest release](https://github.com/riy4nk/alya/releases/latest). It is the
@@ -20,30 +16,22 @@ casting to supported devices. Alya is also available through
 
 **Official website: [riy4nk.github.io/alya](https://riy4nk.github.io/alya/)** · screenshots, features and downloads for every platform
 
-[![Release](https://img.shields.io/github/v/release/riy4nk/alya?color=FFA726&label=release)](https://github.com/riy4nk/alya/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/riy4nk/alya/total?color=FFA726&label=downloads)](https://github.com/riy4nk/alya/releases)
-[![Website](https://img.shields.io/badge/website-alya-FFA726)](https://riy4nk.github.io/alya/)
-[![WhatsApp](https://img.shields.io/badge/WhatsApp-channel-FFA726?logo=whatsapp&logoColor=1A0E00)](https://whatsapp.com/channel/0029VbDTBZy8F2pEkp0ERZ2Y)
-[![Discussions](https://img.shields.io/badge/discussions-ask%20anything-FFA726?logo=github&logoColor=1A0E00)](https://github.com/riy4nk/alya/discussions)
-[![License](https://img.shields.io/badge/license-GPL--3.0-FFA726.svg)](LICENSE)
-[![Translation status](https://hosted.weblate.org/widget/alya/svg-badge.svg)](https://hosted.weblate.org/engage/alya/)
+[Release](https://github.com/riy4nk/alya/releases/latest)
+[Downloads](https://github.com/riy4nk/alya/releases)
+[Website](https://riy4nk.github.io/alya/)
+[WhatsApp](https://whatsapp.com/channel/0029VbDTBZy8F2pEkp0ERZ2Y)
+[Discussions](https://github.com/riy4nk/alya/discussions)
+[License](LICENSE)
+[Translation status](https://hosted.weblate.org/engage/alya/)
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-FFA726)
-
-</div>
 
 ---
 
-<div align="center">
+[Alya Home, Search and synced lyrics](docs/assets/screens/screens-1.png) [Library, appearance preview and Settings](docs/assets/screens/screens-2.png)
 
-<a href="docs/assets/screens/screens-1.png"><img src="docs/assets/screens/screens-1.png" width="412" alt="Alya Home, Search and synced lyrics" /></a> <a href="docs/assets/screens/screens-2.png"><img src="docs/assets/screens/screens-2.png" width="412" alt="Library, appearance preview and Settings" /></a>
+[Classic, Ring and Full Art player designs](docs/assets/screens/players-1.png) [Record, Cassette and Video Art player designs](docs/assets/screens/players-2.png)
 
-<a href="docs/assets/screens/players-1.png"><img src="docs/assets/screens/players-1.png" width="412" alt="Classic, Ring and Full Art player designs" /></a> <a href="docs/assets/screens/players-2.png"><img src="docs/assets/screens/players-2.png" width="412" alt="Record, Cassette and Video Art player designs" /></a>
-
-<sub>Player designs with colours drawn from the song artwork.<br />Tap any screen to see it full size.</sub>
-
-<a href="https://www.youtube.com/watch?v=gyaYUlZgpWo"><img src="docs/assets/buttons/watch-youtube.png" width="130" alt="Watch the Alya video on YouTube" /></a>
-
-</div>
+[Watch the Alya video on YouTube](https://www.youtube.com/watch?v=gyaYUlZgpWo)
 
 ---
 
@@ -142,21 +130,21 @@ Requires **Android 8.0 or newer**. Open the downloaded APK to install.
 [Obtainium](https://github.com/ImranR98/Obtainium) can monitor this repository
 and install new releases.
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.alya.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Friy4nk%2Falya%22%2C%22author%22%3A%22riy4nk%22%2C%22name%22%3A%22Alya%22%7D"><img src="docs/assets/buttons/store-obtainium.png" width="130" alt="Get it on Obtainium" /></a>
+[Get it on Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.alya.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Friy4nk%2Falya%22%2C%22author%22%3A%22riy4nk%22%2C%22name%22%3A%22Alya%22%7D)
 
 ### F-Droid
 
 Alya is also available on [F-Droid](https://f-droid.org/packages/com.alya.music/).
 Its build does not include Google Cast. Updates are delivered through F-Droid.
 
-<a href="https://f-droid.org/packages/com.alya.music/"><img src="docs/assets/buttons/store-fdroid.png" width="130" alt="Get it on F-Droid" /></a>
+[Get it on F-Droid](https://f-droid.org/packages/com.alya.music/)
 
 ### Also on app stores
 
 GitHub Releases is the official source for the latest version. Alya is also
 listed on:
 
-<a href="https://apkpure.com/alya/com.alya.music"><img src="docs/assets/buttons/store-apkpure.png" width="130" alt="Get it on APKPure" /></a> <a href="https://appteka.store/app/b16r317210"><img src="docs/assets/buttons/store-appteka.png" width="130" alt="Get it on Appteka" /></a> <a href="https://alya.apk.com/"><img src="docs/assets/buttons/store-apkcom.png" width="130" alt="Also at alya.apk.com" /></a>
+[Get it on APKPure](https://apkpure.com/alya/com.alya.music) [Get it on Appteka](https://appteka.store/app/b16r317210) [Also at alya.apk.com](https://alya.apk.com/)
 
 ---
 
@@ -176,13 +164,9 @@ Find Alya for other platforms in their respective repositories:
 
 ### Videos
 
-<div align="center">
-
-<a href="https://youtu.be/gyaYUlZgpWo"><img src="https://img.youtube.com/vi/gyaYUlZgpWo/maxresdefault.jpg" width="230" alt="Alya video" /></a>
-<a href="https://youtu.be/Q7ooU5S2Wck"><img src="docs/assets/videos/app-tour.jpg" width="230" alt="Alya app tour" /></a>
-<a href="https://youtu.be/H0TF7mbJVbM"><img src="https://img.youtube.com/vi/H0TF7mbJVbM/maxresdefault.jpg" width="230" alt="Alya iPhone installation guide" /></a>
-
-</div>
+[Alya video](https://youtu.be/gyaYUlZgpWo)
+[Alya app tour](https://youtu.be/Q7ooU5S2Wck)
+[Alya iPhone installation guide](https://youtu.be/H0TF7mbJVbM)
 
 Screenshots, installation guides and downloads: **[Alya website](https://riy4nk.github.io/alya/)**.
 
@@ -231,13 +215,7 @@ We are grateful for their work and contributions.
 **[Join the Alya channel on WhatsApp](https://whatsapp.com/channel/0029VbDTBZy8F2pEkp0ERZ2Y)**.
 Follow the channel for release announcements and download links.
 
-<div align="center">
-
-<img src="docs/assets/whatsapp-channel-qr.png" width="200" alt="QR code to follow the Alya channel on WhatsApp" />
-
 **Scan to follow the channel**
-
-</div>
 
 **[Discussions](https://github.com/riy4nk/alya/discussions)**: ask questions
 or suggest features.
@@ -245,17 +223,13 @@ or suggest features.
 **[Issues](https://github.com/riy4nk/alya/issues)**: report bugs and share
 suggestions. You can also use **Settings → Report a problem** inside Alya.
 
-<div align="center">
-
 <h2>Translations</h2>
 
-<a href="https://hosted.weblate.org/engage/alya/"><img src="https://hosted.weblate.org/widget/alya/svg-badge.svg" alt="Translation status" /></a>
+[Translation status](https://hosted.weblate.org/engage/alya/)
 
 <p>Help translate Alya on <a href="https://hosted.weblate.org/engage/alya/">Weblate</a>.</p>
 
-<a href="https://hosted.weblate.org/engage/alya/"><img src="https://hosted.weblate.org/widget/alya/horizontal-auto.svg" alt="Translation status per language" /></a>
-
-</div>
+[Translation status per language](https://hosted.weblate.org/engage/alya/)
 
 The app follows your phone's language. You can suggest or contribute
 translations on Weblate without needing to code.
@@ -282,8 +256,4 @@ required notices and provide the corresponding source code as required by GPL-3.
 
 ---
 
-<div align="center">
-
 Made with ❤️ by **riyank azis**
-
-</div>
