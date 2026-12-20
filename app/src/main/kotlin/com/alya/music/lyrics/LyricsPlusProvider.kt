@@ -116,6 +116,21 @@ private data class BinimumLyricsResult(
     val lyricsUrl: String? = null,
 )
 
+private fun textSimilarity(left: String, right: String): Double {
+    fun tokens(value: String): Set<String> = java.text.Normalizer
+        .normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .split(Regex("\\s+"))
+        .filter { it.length > 1 }
+        .toSet()
+    val a = tokens(left)
+    val b = tokens(right)
+    if (a.isEmpty() || b.isEmpty()) return 0.0
+    if (a == b) return 1.0
+    return (a intersect b).size.toDouble() / (a union b).size
+}
+
 private data class BinimumLyricsFetchResult(
     val lrc: String,
     val isWordSync: Boolean,
@@ -258,7 +273,26 @@ object LyricsPlusProvider : LyricsProvider {
         if (payload.results.isEmpty()) return null
 
         val selectedResult = payload.results
-            .firstOrNull { !it.lyricsUrl.isNullOrBlank() }
+            .asSequence()
+            .filter { !it.lyricsUrl.isNullOrBlank() }
+            .mapNotNull { result ->
+                val resultIsrc = result.isrc?.trim()?.uppercase().orEmpty()
+                val exactIsrc = canUseIsrc && resultIsrc == normalizedIsrc
+                val titleScore = textSimilarity(title, result.track_name.orEmpty())
+                val artistScore = textSimilarity(artist, result.artist_name.orEmpty())
+                val albumScore = if (album.isNullOrBlank() || result.album_name.isNullOrBlank()) 0.5
+                    else textSimilarity(album, result.album_name)
+                val metadataScore = titleScore * 0.55 + artistScore * 0.35 + albumScore * 0.10
+                val resultDuration = result.duration ?: 0
+                val durationFits = duration <= 0 || resultDuration <= 0 ||
+                    kotlin.math.abs(resultDuration - duration) <= maxOf(8, (duration * 0.06).toInt())
+                if ((!exactIsrc && metadataScore < 0.52) || !durationFits) null
+                else result to (if (exactIsrc) 2.0 else metadataScore + if (resultDuration > 0 && duration > 0) {
+                    0.1 * (1.0 - kotlin.math.abs(resultDuration - duration).toDouble() / maxOf(8, (duration * 0.06).toInt()))
+                } else 0.0)
+            }
+            .sortedByDescending { it.second }
+            .firstOrNull()?.first
             ?: return null
         val lyricsUrl = selectedResult.lyricsUrl.orEmpty()
         val ttml = runCatching {
