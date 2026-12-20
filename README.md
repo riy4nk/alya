@@ -23,10 +23,9 @@ Download the APK, open it on your Android device, and follow the installation pr
 
 ### Other ways to install
 
-- **[F-Droid](https://f-droid.org/packages/com.alya.music/):** install and receive updates through F-Droid. The F-Droid build does not include Google Cast.
-- **[Obtainium](https://github.com/ImranR98/Obtainium):** track releases from this repository and manage updates.
+- **[Obtainium](https://github.com/ImranR98/Obtainium):** optionally track this repository's GitHub releases and manage updates.
 
-GitHub Releases is the primary place for release notes and published APK files.
+GitHub Releases is the primary and verified source for Alya release notes and APK files.
 
 ## Features
 
@@ -109,10 +108,7 @@ The Android version code and version name are configured in `app/build.gradle.kt
 - [Latest release](https://github.com/riy4nk/alya/releases/latest)
 - [All releases](https://github.com/riy4nk/alya/releases)
 - [Issue tracker](https://github.com/riy4nk/alya/issues)
-- [GitHub Discussions](https://github.com/riy4nk/alya/discussions)
 - [Roadmap](ROADMAP.md)
-- [Translation project on Weblate](https://hosted.weblate.org/engage/alya/)
-- [WhatsApp announcement channel](https://whatsapp.com/channel/0029VbDTBZy8F2pEkp0ERZ2Y)
 
 ## Credits
 
