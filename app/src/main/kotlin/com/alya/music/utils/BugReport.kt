@@ -50,7 +50,7 @@ import java.util.Locale
  */
 object BugReport {
     private const val ISSUES = "https://github.com/riy4nk/alya/issues/new"
-    private const val EMAIL = "rajendrapandey199971@gmail.com"
+    private const val EMAIL = "aryaagusti30@gmail.com"
 
     /** The longest report: fits a WhatsApp message (65,536) and any clipboard with room to spare. */
     private const val MAX_REPORT = 30_000
@@ -362,16 +362,19 @@ object BugReport {
                 putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL))
                 putExtra(Intent.EXTRA_SUBJECT, subject)
                 putExtra(Intent.EXTRA_TEXT, body)
+                type = "text/plain"
                 if (uri != null) {
-                    type = "text/plain"
                     putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "Alya problem report", uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                selector = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
             }
         val sent =
             runCatching {
-                context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val chooser = Intent.createChooser(send, "Kirim laporan masalah Alya")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(chooser)
                 true
             }.getOrDefault(false)
         if (sent) return true
