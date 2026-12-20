@@ -595,17 +595,17 @@ internal fun LyricsSampleInterior(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 Text(
-                    "Baatein teri,\nraatein-saugaate\nin teri",
+                    "Every little moment,\nevery quiet night,\nbrings me back to you.",
                     color = Color.White.copy(alpha = 0.30f), fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold, textAlign = textAlign, modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Kyun tera sab\nyeh ho gaya?\nHua kya?",
+                    "When the whole world\nstarts to fade away,\nyou make it feel alright.",
                     color = Color.White, fontSize = 13.sp, lineHeight = 15.5.sp,
                     fontWeight = FontWeight.Bold, textAlign = textAlign, modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Main kahin bhi\njaata hoon, tum\nse hi mil jaata hoon",
+                    "Wherever I may go,\nwhatever road I choose,\nmy heart comes back to you.",
                     color = Color.White.copy(alpha = 0.30f), fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold, textAlign = textAlign, modifier = Modifier.fillMaxWidth(),
                 )
