@@ -6,7 +6,7 @@
 
 **A free, open-source YouTube Music client and music player for Android. No ads of its own and no tracking. Google sign-in is optional.**
 
-*Stream it. Feel it. Blaze it.*
+*Your music. Your way.*
 
 **Download it now:** one click, straight from the newest release.
 
