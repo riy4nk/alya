@@ -9,6 +9,7 @@ package com.alya.music.lyrics
 object LyricsProviderRegistry {
     private val providerMap = mapOf(
         "BetterLyrics" to BetterLyricsProvider,
+        "LrcRed" to LrcRedLyricsProvider,
         "Paxsenix" to PaxsenixLyricsProvider,
         "LrcLib" to LrcLibLyricsProvider,
         "KuGou" to KuGouLyricsProvider,
@@ -28,7 +29,10 @@ object LyricsProviderRegistry {
         if (orderString.isBlank()) {
             return getDefaultProviderOrder()
         }
-        return orderString.split(",").map { it.trim() }.filter { it in providerNames }
+        val savedOrder = orderString.split(",").map { it.trim() }.filter { it in providerNames }.distinct()
+        // Older installs have a saved provider order without providers added later.
+        // Keep the user order, then append any newly registered providers.
+        return savedOrder + providerNames.filterNot { it in savedOrder }
     }
 
     fun serializeProviderOrder(providers: List<String>): String {
@@ -44,6 +48,7 @@ object LyricsProviderRegistry {
     // - KuGou (title-verified) and LyricsPlus last
     fun getDefaultProviderOrder(): List<String> = listOf(
         "Paxsenix",
+        "LrcRed",
         "LrcLib",
         "BetterLyrics",
         "YouTubeSubtitle",
