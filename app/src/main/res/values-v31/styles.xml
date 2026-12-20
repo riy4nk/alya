@@ -11,7 +11,7 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- Android 12+: play the animated Rymusix mark used by the launcher. -->
+    <!-- Android 12+: animate the AL monogram from docs/assets/alya-music-icon.svg. -->
     <style name="Theme.Alya.Splash" parent="Theme.Alya">
         <item name="android:windowBackground">#1C1B21</item>
         <item name="android:windowSplashScreenBackground">#1C1B21</item>
