@@ -704,14 +704,15 @@ internal fun ThemePhonePreview(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(R.drawable.person), null, tint = cs.onSurface.copy(alpha = 0.75f), modifier = Modifier.size(13.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Image(
-                        painter = painterResource(if (useDark) R.drawable.blaze_logo_white else R.drawable.blaze_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text("Alya", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                }
+                Image(
+                    painter = painterResource(
+                        if (useDark) R.drawable.alya_logo_dark_transparent
+                        else R.drawable.alya_logo_light_transparent,
+                    ),
+                    contentDescription = "Alya",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.width(28.dp).height(14.dp),
+                )
                 Icon(painterResource(R.drawable.settings), null, tint = cs.onSurface.copy(alpha = 0.75f), modifier = Modifier.size(13.dp))
             }
             Spacer(Modifier.height(6.dp))
@@ -731,7 +732,9 @@ internal fun ThemePhonePreview(
                 // keeps its bottom a few dp INSIDE the card, so it never overflows below.
                 // No clip so the transparent PNG blends like on the real home.
                 Image(
-                    painter = painterResource(R.drawable.sound_wave),
+                    painter = painterResource(
+                        if (useDark) R.drawable.blaze_home_dark else R.drawable.blaze_home_light,
+                    ),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
