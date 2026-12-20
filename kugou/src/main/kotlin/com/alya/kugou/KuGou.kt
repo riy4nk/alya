@@ -81,40 +81,46 @@ object KuGou {
     suspend fun getLyricsCandidate(
         keyword: Keyword, duration: Int
     ): SearchLyricsResponse.Candidate? {
-        searchSongs(keyword).data.info.forEach { song ->
-            if (duration == -1 || abs(song.duration - duration) <= DURATION_TOLERANCE) { // if duration == -1, we don't care duration
-                // Verify the candidate actually IS the searched song — duration alone
-                // lets similar-length wrong songs through (the wrong-lyrics bug).
-                if (isTitleSimilar(keyword.title, song.songname)) {
-                    val candidate = searchLyricsByHash(song.hash).candidates.firstOrNull()
-                    if (candidate != null) return candidate
-                }
-            }
+        val songs = searchSongs(keyword).data.info.mapNotNull { song ->
+            val titleScore = tokenSimilarity(keyword.title, song.songname)
+            val artistScore = tokenSimilarity(keyword.artist, song.singername)
+            val metadataScore = titleScore * 0.68 + artistScore * 0.32
+            val durationDelta = if (duration > 0) abs(song.duration - duration) else 0
+            if (metadataScore < MIN_METADATA_SCORE || (duration > 0 && durationDelta > DURATION_TOLERANCE)) null
+            else Triple(song, metadataScore, durationDelta)
+        }.sortedWith(
+            compareByDescending<Triple<com.alya.kugou.models.SearchSongResponse.Data.Info, Double, Int>> { it.second }
+                .thenBy { it.third }
+        )
+
+        // Hash-based lookup ties lyrics to a verified song result; avoid broad keyword fallback.
+        for ((song, _, _) in songs) {
+            val candidates = searchLyricsByHash(song.hash).candidates
+                .filter { candidate -> duration <= 0 || candidate.duration <= 0L ||
+                    abs(candidate.duration - duration * 1000L) <= DURATION_TOLERANCE * 1000L }
+                .sortedWith(
+                    compareByDescending<SearchLyricsResponse.Candidate> {
+                        it.productFrom.contains("官方推荐") || it.productFrom.contains("official", ignoreCase = true)
+                    }.thenBy {
+                        if (duration > 0 && it.duration > 0L) abs(it.duration - duration * 1000L) else Long.MAX_VALUE
+                    }
+                )
+            candidates.firstOrNull()?.let { return it }
         }
-        // NOTE: no blind keyword fallback — it returned wrong-song lyrics whenever
-        // nothing matched properly. Better to return nothing than the wrong song.
         return null
     }
 
-    /**
-     * True when at least half of the query-title's words appear in the candidate
-     * name (case/punctuation-insensitive). KuGou names often look like
-     * "Artist - Title" or carry extra CJK text, so token overlap on the query side
-     * is the robust direction to test.
-     */
-    private fun isTitleSimilar(queryTitle: String, candidateName: String): Boolean {
-        fun tokens(s: String) = s.lowercase()
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .split(" ")
+    private fun tokenSimilarity(left: String, right: String): Double {
+        fun tokens(value: String) = value.lowercase()
+            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
+            .split(Regex("\\\\s+"))
             .filter { it.length > 1 }
             .toSet()
-        val q = tokens(queryTitle)
-        val c = tokens(candidateName)
-        if (q.isEmpty() || c.isEmpty()) return false
-        val overlap = q.count { it in c }
-        return overlap.toFloat() / q.size >= 0.5f
+        val a = tokens(left)
+        val b = tokens(right)
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        return (a intersect b).size.toDouble() / (a union b).size
     }
-
     suspend fun searchSongs(keyword: Keyword) =
         client.get("https://mobileservice.kugou.com/api/v3/search/song") {
             parameter("version", 9108)
@@ -220,4 +226,5 @@ object KuGou {
     private val BANNED_REGEX = ".+].+[:：].+".toRegex()
 
     private const val DURATION_TOLERANCE = 8
+    private const val MIN_METADATA_SCORE = 0.52
 }
