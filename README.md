@@ -20,7 +20,6 @@ casting to supported devices. Alya is also available through
 [Discussions](https://github.com/riy4nk/alya/discussions)
 [License](LICENSE)
 [Translation status](https://hosted.weblate.org/engage/alya/)
-![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-FFA726)
 
 ---
 
