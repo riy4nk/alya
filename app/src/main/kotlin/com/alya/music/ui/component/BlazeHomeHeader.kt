@@ -162,25 +162,18 @@ fun BlazeHomeHeader(
                     label = "headerLogo",
                 )
                 val logoHeight = if (compactHeader) 30.dp else 42.dp
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.graphicsLayer { alpha = logoAlpha },
-                ) {
-                    Image(
-                        painter = painterResource(if (isDark) R.drawable.rymusix_logo_white else R.drawable.rymusix_logo),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(logoHeight),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "Alya",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = if (compactHeader) 19.sp else 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                }
+                Image(
+                    painter = painterResource(
+                        if (isDark) R.drawable.alya_logo_dark_transparent
+                        else R.drawable.alya_logo_light_transparent,
+                    ),
+                    contentDescription = "Alya",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .width(logoHeight * 2)
+                        .height(logoHeight)
+                        .graphicsLayer { alpha = logoAlpha },
+                )
             }
             IconButton(onClick = onSettingsClick) {
                 Icon(
