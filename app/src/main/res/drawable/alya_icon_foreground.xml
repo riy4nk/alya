@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:pathData="M 219.66 135.72 Q 223.79 125.52 234.79 125.52 L 261.52 125.52 Q 272.52 125.52 276.87 135.63 L 295.35 178.55 Q 298.12 184.98 294.76 191.12 L 272.57 231.69 Q 269.21 237.83 266.53 231.37 L 248.83 188.77 Q 246.92 184.15 245.03 188.79 L 208.78 277.89 Q 207.28 281.60 211.28 281.60 L 262.21 281.60 Q 269.21 281.60 271.81 288.10 L 283.13 316.39 Q 285.73 322.89 278.73 322.89 L 194.76 322.89 Q 190.76 322.89 189.30 326.61 L 168.08 380.68 Q 165.16 388.13 157.16 388.13 L 126.26 388.13 Q 117.26 388.13 120.65 379.79 Z"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="250" android:startY="125" android:endX="250" android:endY="388" android:startColor="#FF963940" android:endColor="#FF5E1A21"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 304.55 217.62 Q 307.20 212.23 309.50 217.77 L 357.87 334.30 Q 361.70 343.54 371.70 343.54 L 409.68 343.54 Q 418.68 343.54 418.68 352.54 L 418.68 379.13 Q 418.68 388.13 409.68 388.13 L 347.63 388.13 Q 333.63 388.13 328.07 375.28 L 283.55 272.33 Q 280.77 265.91 283.87 259.63 Z"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="350" android:startY="217" android:endX="350" android:endY="388" android:startColor="#FF963940" android:endColor="#FF5E1A21"/>
+        </aapt:attr>
+    </path>
+</vector>
