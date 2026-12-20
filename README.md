@@ -14,11 +14,8 @@ FOSS build without Google Cast. The GMS build is `Alya-gms.apk` and includes
 casting to supported devices. Alya is also available through
 [F-Droid](https://f-droid.org/packages/com.alya.music/).
 
-**Official website: [riy4nk.github.io/alya](https://riy4nk.github.io/alya/)** · screenshots, features and downloads for every platform
-
 [Release](https://github.com/riy4nk/alya/releases/latest)
 [Downloads](https://github.com/riy4nk/alya/releases)
-[Website](https://riy4nk.github.io/alya/)
 [WhatsApp](https://whatsapp.com/channel/0029VbDTBZy8F2pEkp0ERZ2Y)
 [Discussions](https://github.com/riy4nk/alya/discussions)
 [License](LICENSE)
@@ -26,10 +23,6 @@ casting to supported devices. Alya is also available through
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-FFA726)
 
 ---
-
-[Alya Home, Search and synced lyrics](docs/assets/screens/screens-1.png) [Library, appearance preview and Settings](docs/assets/screens/screens-2.png)
-
-[Classic, Ring and Full Art player designs](docs/assets/screens/players-1.png) [Record, Cassette and Video Art player designs](docs/assets/screens/players-2.png)
 
 [Watch the Alya video on YouTube](https://www.youtube.com/watch?v=gyaYUlZgpWo)
 
@@ -167,8 +160,6 @@ Find Alya for other platforms in their respective repositories:
 [Alya video](https://youtu.be/gyaYUlZgpWo)
 [Alya app tour](https://youtu.be/Q7ooU5S2Wck)
 [Alya iPhone installation guide](https://youtu.be/H0TF7mbJVbM)
-
-Screenshots, installation guides and downloads: **[Alya website](https://riy4nk.github.io/alya/)**.
 
 ---
 
