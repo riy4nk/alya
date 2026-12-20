@@ -99,7 +99,13 @@ constructor(
 
         val result = withTimeoutOrNull(MAX_LYRICS_FETCH_MS) {
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(mediaMetadata.title)
-            val enabledProviders = orderedProviders.filter { it.isEnabled(context) }
+            val enabledProviders = orderedProviders
+                .filter { it.isEnabled(context) }
+                .sortedBy { provider ->
+                    PRIMARY_PROVIDER_ORDER.indexOf(provider.name).let { rank ->
+                        if (rank < 0) Int.MAX_VALUE else rank
+                    }
+                }
 
             Timber.tag("LyricsHelper").d("Racing ${enabledProviders.size} providers in parallel for: $cleanedTitle by ${mediaMetadata.artists.joinToString { it.name }}")
 
@@ -142,6 +148,7 @@ constructor(
                 val lastExactIdIndex = enabledProviders.indexOfLast {
                     it.name in EXACT_ID_PROVIDERS || (it.name == "LrcRed" && hasDirectLrcRedIsrc)
                 }
+                var preferredResult: LyricsWithProvider? = null
                 var exactIdWordSynced: LyricsWithProvider? = null
                 var exactIdWordSyncedMisfit = Float.MAX_VALUE
                 var exactIdSynced: LyricsWithProvider? = null
@@ -174,6 +181,14 @@ constructor(
                             (providerName == "LrcRed" && hasDirectLrcRedIsrc)
                         val misfit = if (synced) timelineMisfit(filtered, mediaMetadata.duration) else Float.MAX_VALUE
                         Timber.tag("LyricsHelper").i("Got ${if (synced) "SYNCED" else "plain"} lyrics from $providerName (${if (exactId) "exact-id" else if (trusted) "trusted" else "fuzzy"}${if (synced && misfit < Float.MAX_VALUE) ", fit ${(100 - (misfit * 100).toInt())}%" else ""})")
+                        if (providerName in PRIMARY_PROVIDER_ORDER) {
+                            if (filtered.isNotBlank() && filtered != LYRICS_NOT_FOUND) {
+                                preferredResult = LyricsWithProvider(filtered, providerName)
+                                Timber.tag("LyricsHelper").i("Selected preferred lyrics source: $providerName")
+                                break
+                            }
+                            continue
+                        }
                         when {
                             exactId && synced && wordSynced -> if (misfit < exactIdWordSyncedMisfit) {
                                 exactIdWordSynced = LyricsWithProvider(filtered, providerName)
@@ -206,7 +221,7 @@ constructor(
                 // Cancel any still-running lower-priority attempts.
                 attempts.forEach { it.cancel() }
 
-                val chosen = exactIdWordSynced ?: exactIdSynced ?: searchWordSynced ?: searchSynced ?: trustedPlain ?: fuzzySynced ?: fuzzyPlain
+                val chosen = preferredResult ?: exactIdWordSynced ?: exactIdSynced ?: searchWordSynced ?: searchSynced ?: trustedPlain ?: fuzzySynced ?: fuzzyPlain
                 if (chosen == null) {
                     Timber.tag("LyricsHelper").w("No lyrics found after racing all providers")
                 } else {
@@ -369,6 +384,11 @@ constructor(
 
     companion object {
         private const val MAX_CACHE_SIZE = 3
+
+        // User-requested source order: LrcRed first, then the Paxsenix and
+        // Better Lyrics fallbacks. These providers are tried in this order
+        // before any lower-priority lyric source is considered.
+        private val PRIMARY_PROVIDER_ORDER = listOf("LrcRed", "Paxsenix", "BetterLyrics")
 
         // Sources that identify the song exactly (video id) or verify candidates
         // by duration AND title before accepting (Paxsenix scores Apple Music

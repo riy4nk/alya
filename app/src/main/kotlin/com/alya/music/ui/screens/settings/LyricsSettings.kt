@@ -102,6 +102,7 @@ fun LyricsSettings(navController: NavController) {
         defaultValue = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
     )
     val providerDisplayNames = mapOf(
+        "LrcRed" to "LrcRed",
         "BetterLyrics" to "Better Lyrics",
         "Paxsenix" to "Paxsenix",
         "LrcLib" to "LrcLib",
@@ -326,6 +327,7 @@ fun LyricsSettings(navController: NavController) {
         val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
         val normalizedOrder = currentOrder.filter { it in defaultOrder } + defaultOrder.filter { it !in currentOrder }
         val enabledProviders = setOf(
+            "LrcRed",
             "LrcLib".takeIf { enableLrclib },
             "KuGou".takeIf { enableKugou },
             "BetterLyrics".takeIf { enableBetterLyrics },

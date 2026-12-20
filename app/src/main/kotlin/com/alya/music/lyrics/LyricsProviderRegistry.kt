@@ -30,27 +30,25 @@ object LyricsProviderRegistry {
             return getDefaultProviderOrder()
         }
         val savedOrder = orderString.split(",").map { it.trim() }.filter { it in providerNames }.distinct()
-        // Older installs have a saved provider order without providers added later.
-        // Keep the user order, then append any newly registered providers.
-        return savedOrder + providerNames.filterNot { it in savedOrder }
+        // Keep the requested primary source order on both new and existing installs.
+        // Preserve the user's order for all remaining providers, then append new ones.
+        val primaryOrder = listOf("LrcRed", "Paxsenix", "BetterLyrics")
+        return primaryOrder +
+            savedOrder.filterNot { it in primaryOrder } +
+            providerNames.filterNot { it in savedOrder || it in primaryOrder }
     }
 
     fun serializeProviderOrder(providers: List<String>): String {
         return providers.filter { it in providerNames }.joinToString(",")
     }
 
-    // Ordered by real-world match quality on this catalog:
-    // - Paxsenix (Apple Music): scores candidates by duration AND title before
-    //   accepting — the most reliable synced source in practice
-    // - LrcLib: strict duration match, often timed to the exact video edit
-    // - BetterLyrics aggregator (Musixmatch et al., exact video id)
-    // - YouTube sources: exact video, subtitles synced / lyrics plain
-    // - KuGou (title-verified) and LyricsPlus last
+    // Primary order: LrcRed first, then Paxsenix and Better Lyrics as fallbacks.
+    // Remaining providers are retained as lower-priority alternatives.
     fun getDefaultProviderOrder(): List<String> = listOf(
-        "Paxsenix",
         "LrcRed",
-        "LrcLib",
+        "Paxsenix",
         "BetterLyrics",
+        "LrcLib",
         "YouTubeSubtitle",
         "YouTube",
         "KuGou",
