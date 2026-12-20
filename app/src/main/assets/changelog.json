@@ -1,5 +1,11 @@
 [
   {
+    "tagName": "v1.31.0",
+    "versionName": "v1.31.0",
+    "releaseDate": "2026-12-21T00:00:00Z",
+    "description": "## Alya v1.31.0\n\nPembaruan ini berfokus pada penyempurnaan identitas Alya, pengalaman lirik, tampilan Beranda, dan keandalan pelaporan masalah.\n\n### Lirik\n- Pencocokan lirik ditingkatkan agar lebih akurat terhadap rekaman dan metadata lagu.\n- Prioritas penyedia lirik disempurnakan: LrcRed menjadi pilihan utama, dengan Paxsenix dan Better Lyrics sebagai cadangan.\n- Pratinjau lirik pada onboarding dan Look & Feel menggunakan contoh teks bahasa Inggris yang konsisten.\n- Penanganan hasil lirik dan pemilihan sumber diperbaiki untuk mengurangi hasil yang tidak sesuai.\n\n### Identitas dan tampilan Alya\n- Ikon aplikasi dan splash screen menggunakan monogram resmi Alya dari aset SVG.\n- Animasi splash screen diperbarui dengan transisi huruf yang lebih halus.\n- Logo header menggunakan aset transparan yang sesuai untuk tema terang dan gelap.\n- Artwork dan pratinjau Beranda diselaraskan dengan identitas visual Alya.\n- Aset launcher lama yang tidak sesuai dan artwork Rymusix yang sudah tidak digunakan dibersihkan.\n\n### Pelaporan masalah\n- Pengiriman laporan masalah melalui email diperbaiki.\n- Lampiran laporan disiapkan dengan tipe konten dan izin baca yang sesuai agar dapat dibagikan melalui aplikasi email.\n\n### Profil dan informasi aplikasi\n- Identitas pengembang dan atribusi dirapikan agar lebih profesional.\n- Bagian profil, tautan, dan dukungan yang tidak lagi tersedia dihapus.\n- Referensi identitas lama yang tidak relevan dibersihkan dari informasi aplikasi.\n\n### Penyempurnaan\n- Konsistensi tampilan dan aset visual diperbaiki di beberapa bagian aplikasi.\n- Teks contoh dan materi onboarding diselaraskan dengan identitas Alya."
+  },
+  {
     "tagName": "v1.30.0",
     "versionName": "v1.30.0",
     "releaseDate": "2026-12-20T00:00:00Z",
