@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Use the original Rymusix logo mark. Its exported artwork already includes the adaptive-icon safe zone. -->
+<!-- AL monogram traced directly from docs/assets/alya-music-icon.svg. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@mipmap/ic_launcher_fg_rymusix" />
+    <item android:drawable="@drawable/alya_icon_foreground" />
 </layer-list>
