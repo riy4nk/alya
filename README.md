@@ -249,7 +249,7 @@ this project belong to their respective owners.
 
 ## License
 
-Released under the **[GNU General Public License v3.0](LICENSE)**. See [NOTICE](NOTICE).
+Released under the **[GNU General Public License v3.0](LICENSE)**.
 
 If you distribute Alya or a modified build, please retain the license and
 required notices and provide the corresponding source code as required by GPL-3.0.
