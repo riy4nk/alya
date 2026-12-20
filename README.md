@@ -4,7 +4,7 @@
 
 # Alya 🎧🔥
 
-**A free, open-source music player and YouTube Music client. No ads of its own, no tracking, no account needed.**
+**A free, open-source YouTube Music client and music player for Android. No ads of its own and no tracking. Google sign-in is optional.**
 
 *Stream it. Feel it. Blaze it.*
 
@@ -12,10 +12,10 @@
 
 <a href="https://github.com/riy4nk/alya/releases/latest"><img src="docs/assets/buttons/get-android.png" width="130" alt="Download for Android" /></a> <a href="https://github.com/riy4nk/alya-ios/releases/latest"><img src="docs/assets/buttons/get-iphone.png" width="130" alt="Download for iPhone" /></a> <a href="https://github.com/riy4nk/alya-desktop/releases/latest"><img src="docs/assets/buttons/get-windows.png" width="130" alt="Download for Windows" /></a> <a href="https://github.com/riy4nk/alya-desktop/releases/latest"><img src="docs/assets/buttons/get-linux.png" width="130" alt="Download for Linux" /></a>
 
-On a phone without Google services (de-Googled, LineageOS, a Huawei), take the
-[latest release](https://github.com/riy4nk/alya/releases/latest) and take
-`Alya.apk` instead of `Alya-gms.apk`. It is the same app without casting
-to a television. Or get it from
+For phones without Google services, use `Alya.apk` from the
+[latest release](https://github.com/riy4nk/alya/releases/latest). It is the
+FOSS build without Google Cast. The GMS build is `Alya-gms.apk` and includes
+casting to supported devices. Alya is also available through
 [F-Droid](https://f-droid.org/packages/com.alya.music/).
 
 **Official website: [riy4nk.github.io/alya](https://riy4nk.github.io/alya/)** · screenshots, features and downloads for every platform
@@ -40,7 +40,7 @@ to a television. Or get it from
 
 <a href="docs/assets/screens/players-1.png"><img src="docs/assets/screens/players-1.png" width="412" alt="Classic, Ring and Full Art player designs" /></a> <a href="docs/assets/screens/players-2.png"><img src="docs/assets/screens/players-2.png" width="412" alt="Record, Cassette and Video Art player designs" /></a>
 
-<sub>Six player designs, each taking its colours from the song that is playing.<br />Tap any screen to see it full size.</sub>
+<sub>Player designs with colours drawn from the song artwork.<br />Tap any screen to see it full size.</sub>
 
 <a href="https://www.youtube.com/watch?v=gyaYUlZgpWo"><img src="docs/assets/buttons/watch-youtube.png" width="130" alt="Watch the Alya video on YouTube" /></a>
 
@@ -50,19 +50,19 @@ to a television. Or get it from
 
 ## Overview
 
-**Alya is a free, open-source YouTube Music client and music player for Android**,
-with versions for iPhone, Windows and Linux. It has no ads of its own, no tracking,
-and needs no account. It is an alternative to Spotify and the official YouTube Music
-app that plays any song you choose rather than shuffling, saves songs for offline
-listening, and keeps playing with the screen off.
+**This repository contains Alya for Android**, a free, open-source YouTube Music
+client and music player. Alya has no ads of its own and no tracking; Google sign-in
+is optional. It lets you play selected songs, save music for offline listening, and
+continue playback with the screen off.
 
 It streams from a vast online catalogue, shows word-by-word synced lyrics, has a
 ten-band equalizer, and lets you restyle almost every surface of the app with a
 live preview while you do it. Signing in with Google is optional and brings your
 own YouTube Music library and playlists.
 
-Available for **Android, Windows, Linux and iPhone**. Built with Kotlin and
-Jetpack Compose, gapless through Media3/ExoPlayer.
+The Android app requires **Android 8.0 (API 26) or newer**. It is built with
+Kotlin and Jetpack Compose, with playback powered by Media3/ExoPlayer. Separate
+platform projects are linked above; they are maintained in their own repositories.
 
 **Looking for something like it?** Alya fits if you want a Spotify alternative,
 a YouTube Music alternative for Android, an open-source music streaming app, or a free
