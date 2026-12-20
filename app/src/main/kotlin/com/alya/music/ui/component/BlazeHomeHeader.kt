@@ -161,37 +161,18 @@ fun BlazeHomeHeader(
                     animationSpec = androidx.compose.animation.core.tween(160),
                     label = "headerLogo",
                 )
-                val logoSize = if (compactHeader) 30.dp else 42.dp
+                val logoHeight = if (compactHeader) 30.dp else 42.dp
                 val logoModifier = Modifier
-                    .size(logoSize)
+                    .width(logoHeight * 2)
+                    .height(logoHeight)
                     .graphicsLayer { alpha = logoAlpha }
-                // On a festival day here, the logo dresses up and plays a celebration when tapped.
-                val festival = com.alya.music.festival.rememberActiveFestival()
-                if (festival != null) {
-                    com.alya.music.festival.FestivalLogo(festival, isDark, logoSize, logoModifier)
-                } else {
-                    Image(
-                        painter = painterResource(
-                            if (isDark) R.drawable.blaze_logo_white else R.drawable.blaze_logo,
-                        ),
-                        contentDescription = null,
-                        modifier = logoModifier,
-                    )
-                }
-                Spacer(Modifier.width(if (compactHeader) 6.dp else 10.dp))
-                Text(
-                    text = "Alya",
-                    fontSize = if (compactHeader) 18.sp else 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = if (compactHeader) 1.sp else 3.sp,
-                    maxLines = 1,
-                    style = androidx.compose.ui.text.TextStyle(
-                        brush = if (isDark) {
-                            Brush.linearGradient(listOf(Color.White, Color.White))
-                        } else {
-                            Brush.linearGradient(listOf(BlazeThemeColor, BlazeGradientEnd))
-                        },
+                Image(
+                    painter = painterResource(
+                        if (isDark) R.drawable.blaze_logo_white else R.drawable.blaze_logo,
                     ),
+                    contentDescription = "Alya",
+                    contentScale = ContentScale.Fit,
+                    modifier = logoModifier,
                 )
             }
             IconButton(onClick = onSettingsClick) {
