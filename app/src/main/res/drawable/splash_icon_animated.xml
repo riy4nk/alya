@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launch icon Android shows while Alya starts, drawn from the traced logo and told as a
-     short story: the play button settles, the flame grows round it, the headband rises over and the
-     ear cups drop in. 750 ms; Android cuts it short if the app is ready first, and MainActivity
-     then glides it into the logo in Home's header. -->
+<!-- Animated vector of the agreed Rymusix logo mark: the play glyph settles, the flame grows,
+     then the headband and ear cups finish assembling. Android 12+ uses this as the system splash
+     icon; the static cold-start fallback uses the same Rymusix source artwork. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">

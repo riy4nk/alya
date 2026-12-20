@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Branded cold-start background, using the same Alya mark as the launcher icon. -->
+<!-- Cold-start fallback: the Rymusix logo mark on Alya's existing dark surface. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
     <item
         android:width="112dp"
         android:height="112dp"
-        android:drawable="@drawable/alya_logo_dark_transparent"
+        android:drawable="@mipmap/ic_launcher_fg_rymusix"
         android:gravity="center" />
 </layer-list>

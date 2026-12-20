@@ -11,10 +11,11 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- Android 12+: show the same Alya brand mark used by the launcher icon. -->
+    <!-- Android 12+: play the animated Rymusix mark used by the launcher. -->
     <style name="Theme.Alya.Splash" parent="Theme.Alya">
         <item name="android:windowBackground">#1C1B21</item>
         <item name="android:windowSplashScreenBackground">#1C1B21</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/alya_logo_dark_transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">750</item>
     </style>
 </resources>
