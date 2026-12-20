@@ -14,10 +14,9 @@ Alya brings streaming music and your local audio library together in one app. Di
 
 Get the latest Android builds from **[GitHub Releases](https://github.com/riy4nk/alya/releases/latest)**.
 
-| Build | Intended devices | Notes |
-|---|---|---|
-| `Alya.apk` | Devices without Google Mobile Services | FOSS build; Google Cast is not included. |
-| `Alya-gms.apk` | Devices with Google Mobile Services | Includes Google Cast support. |
+Open the release page and choose an APK whose filename and variant are
+listed in that specific release. Available assets can differ between releases;
+do not assume that every build variant is published.
 
 Download the APK, open it on your Android device, and follow the installation prompt. Android may ask you to allow installation from that source.
 
