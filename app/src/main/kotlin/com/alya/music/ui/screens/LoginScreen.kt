@@ -286,7 +286,7 @@ fun LoginScreen(navController: NavController) {
                     "Android",
                 )
                 webView = this
-                loadUrl("https://music.youtube.com/")
+                loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
             }
         },
     )
