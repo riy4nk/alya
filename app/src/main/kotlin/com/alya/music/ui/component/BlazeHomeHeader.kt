@@ -167,7 +167,7 @@ fun BlazeHomeHeader(
                     modifier = Modifier.graphicsLayer { alpha = logoAlpha },
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.alya_header_mark),
+                        painter = painterResource(if (isDark) R.drawable.rymusix_logo_white else R.drawable.rymusix_logo),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.size(logoHeight),
