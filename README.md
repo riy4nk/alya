@@ -256,4 +256,4 @@ required notices and provide the corresponding source code as required by GPL-3.
 
 ---
 
-Made with ❤️ by **riyank azis**
+Independently developed and maintained by **riyank azis**.
