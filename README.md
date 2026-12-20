@@ -75,12 +75,6 @@ GitHub Releases is the primary and verified source for Alya release notes and AP
 
 Feature availability may vary by build variant, device, account, and external service.
 
-## Upgrade notes
-
-Users upgrading from **Alya 9.12.3 or earlier** must follow the one-time signing-key migration before installing a newer version. Back up your data first.
-
-Read **[MIGRATION.md](MIGRATION.md)** for the required steps. Do not uninstall the old version before creating a backup.
-
 ## Development
 
 This repository contains the Android application source code.
