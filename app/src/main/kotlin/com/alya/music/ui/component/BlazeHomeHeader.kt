@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import com.alya.music.ui.theme.PlayerColorExtractor
 import com.alya.music.LocalPlayerConnection
 import coil3.toBitmap
@@ -215,7 +216,14 @@ fun BlazeHomeHeader(
             val photoHeight = photoWidth * 1.2f
             // Where the artwork begins. Words that reach it fade out behind the artwork.
             val photoLeft = maxWidth - photoWidth
-            val greeting = stringResource(greetingRes())
+            var greetingId by remember { mutableStateOf(greetingRes()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    greetingId = greetingRes()
+                    delay(60_000L)
+                }
+            }
+            val greeting = stringResource(greetingId)
             val hasButtons = onForYouClick != null || onSpeedDialClick != null
 
             Box(
@@ -562,8 +570,8 @@ private fun greetingRes(): Int {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when {
         hour in 5..11 -> R.string.home_greeting_morning
-        hour in 12..16 -> R.string.home_greeting_afternoon
-        hour in 17..20 -> R.string.home_greeting_evening
+        hour in 11..14 -> R.string.home_greeting_afternoon
+        hour in 15..17 -> R.string.home_greeting_evening
         else -> R.string.home_greeting_night
     }
 }
