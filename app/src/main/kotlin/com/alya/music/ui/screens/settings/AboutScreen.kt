@@ -128,8 +128,12 @@ fun AboutScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeroChip(BuildConfig.VERSION_NAME, onHero)
-                    HeroChip("STABLE", onHero)
-                    if (BuildConfig.DEBUG) HeroChip("DEBUG", onHero)
+                    val channelLabel = when (BuildConfig.BUILD_TYPE) {
+                        "beta" -> "BETA"
+                        "debug" -> "DEBUG"
+                        else -> "STABLE"
+                    }
+                    HeroChip(channelLabel, onHero)
                 }
             }
         }
