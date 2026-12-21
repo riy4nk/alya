@@ -83,7 +83,7 @@ fun ChangelogScreen(
         // is reachable. The bundled notes remain available offline.
         Updater.getAllReleases().onSuccess { allReleases ->
             val extra = allReleases.filter { release ->
-                (!release.isPrerelease || betaUpdates) &&
+                (!release.isPrerelease || betaUpdates || BuildConfig.BUILD_TYPE == "beta") &&
                     Updater.compareVersions(BuildConfig.VERSION_NAME, release.tagName) >= 0 &&
                     bundled.none { it.tagName == release.tagName }
             }
