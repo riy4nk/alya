@@ -6,6 +6,7 @@
 package com.alya.music.utils
 
 import android.content.Context
+import com.alya.music.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -54,6 +55,12 @@ object BundledChangelog {
                     assets = emptyList(),
                     isPrerelease = it.isPrerelease,
                 )
+            }.filter { release ->
+                // Show only notes for versions this build has reached. Stable builds
+                // never display prerelease notes; beta builds include their own beta
+                // notes and the older stable history.
+                Updater.compareVersions(BuildConfig.VERSION_NAME, release.tagName) >= 0 &&
+                    (BuildConfig.BUILD_TYPE == "beta" || !release.isPrerelease)
             }.sortedWith { a, b -> Updater.compareVersions(b.tagName, a.tagName) }
         }.onFailure {
             Timber.tag("BundledChangelog").w(it, "Could not read the bundled release notes")
