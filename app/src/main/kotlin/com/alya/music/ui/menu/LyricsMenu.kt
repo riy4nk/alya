@@ -335,7 +335,7 @@ fun LyricsMenu(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = result.providerName,
+                                text = if (result.providerName == "LrcRed") "Alya Lyrics" else result.providerName,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.secondary,
                                 maxLines = 1,
