@@ -108,7 +108,7 @@ android {
         applicationId = applicationIdOverride ?: baseApplicationId
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "v0.9.0"
         resValue("string", "app_name", appNameOverride ?: "Alya")
 
