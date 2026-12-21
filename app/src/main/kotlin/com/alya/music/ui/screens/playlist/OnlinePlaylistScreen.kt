@@ -279,6 +279,7 @@ fun OnlinePlaylistScreen(
                             OnlinePlaylistHeader(
                                 playlist = playlist,
                                 songs = songs,
+                                isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 dbPlaylist = dbPlaylist,
                                 coroutineScope = coroutineScope,
                                 continuation = viewModel.continuation,
@@ -539,6 +540,7 @@ fun OnlinePlaylistScreen(
 private fun OnlinePlaylistHeader(
     playlist: PlaylistItem,
     songs: List<SongItem>,
+    isCurrentPlaylistPlaying: Boolean,
     dbPlaylist: Playlist?,
     coroutineScope: CoroutineScope,
     continuation: String?,
