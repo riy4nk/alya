@@ -1364,6 +1364,46 @@ object YTPlayerUtils {
 
                 autoFormat
             }
+
+            AudioQuality.OPUS -> {
+                val opusFormats = audioCapableFormats.filter {
+                    it.mimeType.contains("opus", ignoreCase = true)
+                }
+                (opusFormats.ifEmpty { audioCapableFormats })
+                    .maxWithOrNull(
+                        compareBy<PlayerResponse.StreamingData.Format> { it.bitrate }
+                            .thenBy { it.audioChannels ?: 2 }
+                    )
+                    ?.also {
+                        if (opusFormats.isEmpty()) {
+                            Timber.tag(logTag).w("Opus unavailable; falling back to the best available audio format")
+                        }
+                    }
+            }
+
+            AudioQuality.AAC -> {
+                val aacFormats = audioCapableFormats.filter {
+                    it.mimeType.contains("mp4a", ignoreCase = true)
+                }
+                (aacFormats.ifEmpty { audioCapableFormats })
+                    .maxWithOrNull(
+                        compareBy<PlayerResponse.StreamingData.Format> { it.bitrate }
+                            .thenBy { it.audioChannels ?: 2 }
+                    )
+                    ?.also {
+                        if (aacFormats.isEmpty()) {
+                            Timber.tag(logTag).w("AAC unavailable; falling back to the best available audio format")
+                        }
+                    }
+            }
+
+            AudioQuality.MAX_BITRATE -> {
+                audioCapableFormats.maxWithOrNull(
+                    compareBy<PlayerResponse.StreamingData.Format> { it.bitrate }
+                        .thenBy { scoreCodec(it.mimeType) }
+                        .thenBy { it.audioChannels ?: 2 }
+                )
+            }
         }
 
         if (format != null) {
