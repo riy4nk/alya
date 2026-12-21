@@ -7,7 +7,7 @@ on:
         description: Build type to generate
         required: true
         type: choice
-        default: all
+        default: beta
         options:
           - debug
           - beta
@@ -17,7 +17,7 @@ on:
         description: Alya distribution variant
         required: true
         type: choice
-        default: all
+        default: foss
         options:
           - foss
           - gms
@@ -42,32 +42,13 @@ on:
       - 'gradlew'
       - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'app/**'
-      - 'betterlyrics/**'
-      - 'innertube/**'
-      - 'kugou/**'
-      - 'lrclib/**'
-      - 'lastfm/**'
-      - 'shazamkit/**'
-      - 'paxsenix/**'
-      - '*.gradle.kts'
-      - '**/*.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradle.properties'
-      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: alya-apk-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: alya-apk-build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.build_type || 'debug' }}-${{ inputs.flavor || 'foss' }}
+  cancel-in-progress: false
 
 jobs:
   build-apks:
@@ -161,7 +142,7 @@ jobs:
             done
           done
 
-          printf 'Building tasks: %s\n' "${tasks[*]}"
+          printf 'Building tasks: %s\\n' "${tasks[*]}"
           ./gradlew --no-daemon --stacktrace "${tasks[@]}"
 
       - name: Run debug unit tests
