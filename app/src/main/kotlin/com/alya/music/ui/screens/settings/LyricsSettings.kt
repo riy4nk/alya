@@ -102,7 +102,7 @@ fun LyricsSettings(navController: NavController) {
         defaultValue = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
     )
     val providerDisplayNames = mapOf(
-        "LrcRed" to "Lirik dari Alya",
+        "LrcRed" to "LrcRed",
         "BetterLyrics" to "Better Lyrics",
         "Paxsenix" to "Paxsenix",
         "LrcLib" to "LrcLib",
