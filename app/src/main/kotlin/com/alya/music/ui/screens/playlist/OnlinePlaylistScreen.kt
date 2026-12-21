@@ -133,6 +133,9 @@ fun OnlinePlaylistScreen(
     val database = LocalDatabase.current
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && songs.any { it.id == mediaMetadata?.id }
     val listenTogetherManager = LocalListenTogetherManager.current
     val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
     val coroutineScope = rememberCoroutineScope()
@@ -726,7 +729,10 @@ private fun OnlinePlaylistHeader(
             },
             onPlay = {
                 if (!isListenTogetherGuest && songs.isNotEmpty()) {
-                    playerConnection.playQueue(
+                    if (isCurrentPlaylistPlaying) {
+                        playerConnection.pause()
+                    } else {
+                        playerConnection.playQueue(
                         YouTubePlaylistQueue(
                             playlistId = playlist.id,
                             playlistTitle = playlist.title,
@@ -734,8 +740,10 @@ private fun OnlinePlaylistHeader(
                             initialContinuation = continuation,
                         ),
                     )
+                    }
                 }
             },
+            isPlaying = isCurrentPlaylistPlaying,
             onShuffle =
                 if (songs.isEmpty()) {
                     null
