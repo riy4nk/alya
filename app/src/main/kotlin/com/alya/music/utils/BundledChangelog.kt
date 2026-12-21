@@ -38,6 +38,7 @@ object BundledChangelog {
         val versionName: String,
         val releaseDate: String,
         val description: String,
+        val isPrerelease: Boolean = false,
     )
 
     /** Newest first. Empty if the asset is missing or unreadable — never an error. */
@@ -51,6 +52,7 @@ object BundledChangelog {
                     description = it.description,
                     releaseDate = it.releaseDate,
                     assets = emptyList(),
+                    isPrerelease = it.isPrerelease,
                 )
             }.sortedWith { a, b -> Updater.compareVersions(b.tagName, a.tagName) }
         }.onFailure {
