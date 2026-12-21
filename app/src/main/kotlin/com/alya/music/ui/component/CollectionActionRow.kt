@@ -62,6 +62,7 @@ fun CollectionActionRow(
     onDownload: () -> Unit,
     onStopDownload: (() -> Unit)? = null,
     onPlay: () -> Unit,
+    isPlaying: Boolean = false,
     onShuffle: (() -> Unit)?,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
@@ -130,8 +131,8 @@ fun CollectionActionRow(
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
-                    painter = painterResource(R.drawable.play),
-                    contentDescription = stringResource(R.string.play),
+                    painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(32.dp),
                 )
