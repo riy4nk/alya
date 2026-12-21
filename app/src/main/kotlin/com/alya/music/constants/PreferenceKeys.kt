@@ -149,6 +149,9 @@ enum class AudioQuality {
     AUTO,
     LOW,
     HIGH,
+    OPUS,
+    AAC,
+    MAX_BITRATE,
 }
 
 // On mobile data, Auto quality streams at 128 kbps unless this is turned off.
