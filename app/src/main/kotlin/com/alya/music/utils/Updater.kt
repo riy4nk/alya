@@ -157,7 +157,11 @@ object Updater {
 
     /** GitHub first; the website's backup only if GitHub gave no usable answer. */
     internal suspend fun latestFromAnySource(includeBetas: Boolean): ReleaseInfo {
-        val primary = runCatching { latestFromApi(primaryApi, includeBetas) }
+        // Beta is a separate application (applicationIdSuffix = ".beta"). It must
+        // only compare against beta-channel releases; a stable release cannot update
+        // that installed package and must never be offered to it.
+        val useBetaChannel = includeBetas || BuildConfig.BUILD_TYPE == "beta"
+        val primary = runCatching { latestFromApi(primaryApi, useBetaChannel) }
         primary.getOrNull()?.let {
             lastSource = "GitHub"
             return it
@@ -166,7 +170,7 @@ object Updater {
             runCatching {
                 when (val b = backup()) {
                     is Backup.Api ->
-                        latestFromApi(b.base, includeBetas)
+                        latestFromApi(b.base, useBetaChannel)
                             .also { lastSource = b.base.substringAfter("://").substringBefore('/') }
                     is Backup.Manifest -> b.release.also { lastSource = "rajendrapandey.info.np" }
                 }
@@ -261,7 +265,10 @@ object Updater {
      */
     fun newestRelease(releases: List<ReleaseInfo>, includeBetas: Boolean): ReleaseInfo? =
         releases
-            .filter { includeBetas || !it.isPrerelease }
+            .filter {
+                if (BuildConfig.BUILD_TYPE == "beta") it.isPrerelease
+                else includeBetas || !it.isPrerelease
+            }
             .maxWithOrNull { a, b -> compareVersions(a.tagName, b.tagName) }
 
     /**
@@ -373,15 +380,16 @@ object Updater {
     ): Result<ReleaseInfo> =
         withContext(Dispatchers.IO) {
             runCatching {
-                // Return cached if available and not forcing refresh
-                if (cachedReleaseInfo != null && !forceRefresh && cachedIncludesBetas == includeBetas) {
+                val useBetaChannel = includeBetas || BuildConfig.BUILD_TYPE == "beta"
+                // Return cached only when it belongs to the same release channel.
+                if (cachedReleaseInfo != null && !forceRefresh && cachedIncludesBetas == useBetaChannel) {
                     return@runCatching cachedReleaseInfo!!
                 }
 
-                val releaseInfo = latestFromAnySource(includeBetas)
+                val releaseInfo = latestFromAnySource(useBetaChannel)
 
                 cachedReleaseInfo = releaseInfo
-                cachedIncludesBetas = includeBetas
+                cachedIncludesBetas = useBetaChannel
                 lastCheckTime = System.currentTimeMillis()
                 releaseInfo
             }
@@ -438,10 +446,11 @@ object Updater {
     ): Result<Pair<ReleaseInfo?, Boolean>> =
         withContext(Dispatchers.IO) {
             runCatching {
-                // Check if we should fetch (2 hour interval)
+                val useBetaChannel = includeBetas || BuildConfig.BUILD_TYPE == "beta"
+                // Check if we should fetch (2 hour interval) for this channel.
                 val shouldFetch = forceRefresh ||
                     (System.currentTimeMillis() - lastCheckTime) > CHECK_INTERVAL_MILLIS ||
-                    cachedIncludesBetas != includeBetas
+                    cachedIncludesBetas != useBetaChannel
 
                 if (!shouldFetch && cachedReleaseInfo != null) {
                     val hasUpdate = isUpdateAvailable(
@@ -451,7 +460,7 @@ object Updater {
                     return@runCatching cachedReleaseInfo!! to hasUpdate
                 }
 
-                val result = getLatestRelease(forceRefresh = true, includeBetas = includeBetas)
+                val result = getLatestRelease(forceRefresh = true, includeBetas = useBetaChannel)
                 if (result.isSuccess) {
                     val releaseInfo = result.getOrThrow()
                     val hasUpdate = isUpdateAvailable(
