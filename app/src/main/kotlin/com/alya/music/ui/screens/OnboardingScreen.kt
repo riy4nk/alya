@@ -480,9 +480,9 @@ private fun TogetherSampleInterior(accent: Color, pureBlack: Boolean) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SampleListener("Alex", host = true)
-                    SampleListener("Maya", host = false)
-                    SampleListener("Sam", host = false)
+                    SampleListener("Yoma", host = true)
+                    SampleListener("Yopa", host = false)
+                    SampleListener("Arya", host = false)
                 }
             }
 
