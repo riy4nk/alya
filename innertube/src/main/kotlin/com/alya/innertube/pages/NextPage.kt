@@ -48,8 +48,11 @@ object NextPage {
         val song = wrapper.primaryRenderer?.playlistPanelVideoRenderer ?: return null
         val video =
             wrapper.counterpart
-                ?.firstNotNullOfOrNull { it.counterpartRenderer?.playlistPanelVideoRenderer }
+                ?.firstOrNull()
+                ?.counterpartRenderer
+                ?.playlistPanelVideoRenderer
                 ?: return null
+        if (song.unplayableText != null || video.unplayableText != null) return null
 
         val songId = song.videoId ?: song.navigationEndpoint.watchEndpoint?.videoId ?: return null
         val videoId = video.videoId ?: video.navigationEndpoint.watchEndpoint?.videoId ?: return null
