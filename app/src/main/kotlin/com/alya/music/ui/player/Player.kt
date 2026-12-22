@@ -3773,12 +3773,16 @@ private fun FullArtBackground(
             modifier = Modifier.fillMaxSize(),
         )
         if (design == PlayerDesign.VIDEO) {
-            val video = rememberSongVideo(song)
             val playerConnection = LocalPlayerConnection.current
-            if (video != null && playerConnection != null) {
-                key(video.streamUrl) {
-                    VideoArt(video, playerConnection, Modifier.fillMaxSize())
-                }
+            if (playerConnection != null) {
+                // Reuse the same opt-in mode controller in landscape so rotation does not
+                // silently remove the Song / Video controls.
+                VideoStage(
+                    song = song,
+                    playerConnection = playerConnection,
+                    background = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
         val stops = arrayOf(
