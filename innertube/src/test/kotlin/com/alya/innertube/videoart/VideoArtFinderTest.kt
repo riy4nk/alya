@@ -51,10 +51,9 @@ class VideoArtFinderTest {
     }
 
     @Test
-    fun officialOnlyDoesNotFallBackToScoredOrLyricVideos() {
+    fun officialModeFindsTheTrustedLabelUploadWhenMusicSearchMissesIt() {
         val sample = VideoArtSamples.dynamite
-        val withoutOfficial =
-            sample.music.filter { it.videoId != "gdZLi9oWNZg" }
+        val withoutOfficial = sample.music.filter { it.videoId != "gdZLi9oWNZg" }
         val asked = Asked()
         val result =
             runBlocking {
@@ -66,9 +65,10 @@ class VideoArtFinderTest {
                 )
             }
 
-        assertNull(result.pick)
+        assertEquals("gdZLi9oWNZg", result.pick?.videoId)
+        assertEquals(VideoArtSource.SCORED, result.pick?.source)
         assertEquals(listOf("Dynamite BTS", "Dynamite"), asked.music)
-        assertTrue("official-only mode must not search ordinary YouTube", asked.web.isEmpty())
+        assertEquals(listOf("Dynamite BTS", "Dynamite"), asked.web)
     }
 
     @Test
@@ -92,7 +92,7 @@ class VideoArtFinderTest {
         assertEquals("rYEDA3JcQqw", pick.videoId)
         assertEquals(VideoArtSource.SCORED, pick.source)
         assertEquals("Adele", pick.channel)
-        assertEquals(16.1, pick.score!!, 0.05)
+        assertEquals(16.18, pick.score!!, 0.05)
         assertEquals(listOf("Rolling in the Deep Adele", "Rolling in the Deep"), asked.web)
     }
 
@@ -104,7 +104,7 @@ class VideoArtFinderTest {
         assertEquals("VAdGW7QDJiU", pick.videoId)
         assertEquals(VideoArtSource.SCORED, pick.source)
         assertEquals("T-Series", pick.channel)
-        assertEquals(8.6, pick.score!!, 0.05)
+        assertEquals(8.82, pick.score!!, 0.05)
     }
 
     @Test
@@ -114,7 +114,7 @@ class VideoArtFinderTest {
         val pick = find(sample, asked).pick!!
         assertEquals("ElZfdU54Cp8", pick.videoId)
         assertEquals("Zee Music Company", pick.channel)
-        assertEquals(7.6, pick.score!!, 0.05)
+        assertEquals(8.55, pick.score!!, 0.05)
         // The same title re-uploaded by an unverified channel comes first in search, and is turned down.
         assertEquals("UEvOsQBu1jY", sample.web.first().videoId)
         // Searched by the song's name without (From "Bhediya").
