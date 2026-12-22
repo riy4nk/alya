@@ -1,6 +1,7 @@
 package com.alya.innertube.models.body
 
 import com.alya.innertube.models.Context
+import com.alya.innertube.models.WatchEndpoint
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,4 +13,8 @@ data class NextBody(
     val index: Int?,
     val params: String?,
     val continuation: String?,
+    val enablePersistentPlaylistPanel: Boolean? = null,
+    val isAudioOnly: Boolean? = null,
+    val tunerSettingValue: String? = null,
+    val watchEndpointMusicSupportedConfigs: WatchEndpoint.WatchEndpointMusicSupportedConfigs? = null,
 )
