@@ -557,7 +557,7 @@ object YTPlayerUtils {
                         .orEmpty()
                         .filter { candidate ->
                             !candidate.isAudio &&
-                                candidate.height in 1..maxHeight &&
+                                (candidate.height ?: 0) in 1..maxHeight &&
                                 candidate.mimeType.startsWith("video/mp4") &&
                                 "avc1" in candidate.mimeType &&
                                 candidate.audioQuality != null &&
