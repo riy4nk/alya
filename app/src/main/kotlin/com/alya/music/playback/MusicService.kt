@@ -515,11 +515,12 @@ class MusicService :
         val videoItem =
             currentItem.buildUpon()
                 .setUri(streamUrl.toUri())
-                .setMimeType(null)
+                .setMimeType(MimeTypes.VIDEO_MP4)
                 // The video URL must not be cached under the song's normal audio cache key.
                 .setCustomCacheKey(null)
                 .build()
         val wasPlaying = player.playWhenReady
+        player.playWhenReady = false
         player.replaceMediaItem(index, videoItem)
         player.prepare()
         player.seekTo(index, positionMs.coerceAtLeast(0L))
@@ -559,6 +560,7 @@ class MusicService :
             if (stillOurVideo) {
                 val isCurrent = player.currentMediaItemIndex == index
                 val wasPlaying = player.playWhenReady
+                if (isCurrent) player.playWhenReady = false
                 player.replaceMediaItem(index, saved.originalMediaItem)
                 if (isCurrent && restorePosition) {
                     player.prepare()
