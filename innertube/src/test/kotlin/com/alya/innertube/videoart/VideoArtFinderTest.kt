@@ -119,7 +119,7 @@ class VideoArtFinderTest {
         assertEquals("UEvOsQBu1jY", sample.web.first().videoId)
         // Searched by the song's name without (From "Bhediya").
         assertEquals(listOf("Apna Bana Le Arijit Singh", "Apna Bana Le"), asked.web)
-        assertEquals(listOf("Apna Bana Le (From \"Bhediya\") Arijit Singh"), asked.music)
+        assertEquals(listOf("Apna Bana Le Arijit Singh", "Apna Bana Le"), asked.music)
     }
 
     @Test
