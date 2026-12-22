@@ -1112,6 +1112,7 @@ private fun FullArtPreview(meta: MediaMetadata?, pc: PlayerConnection?) {
     }
 }
 
+@Composable
 private fun FullArtScrim() {
     Box(
         Modifier.fillMaxSize().background(
