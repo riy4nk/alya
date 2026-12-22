@@ -186,7 +186,8 @@ private object SongVideos {
         if (song.title.isBlank()) return emptyList()
         val key = "${song.id}@$maxHeight"
         knownLive.get(key)?.let { found ->
-            if (SystemClock.elapsedRealtime() - found.at < KEEP_NONE_MS) return found.videos
+            val keep = if (found.videos.isEmpty()) KEEP_NONE_MS else KEEP_MS
+            if (SystemClock.elapsedRealtime() - found.at < keep) return found.videos
         }
         val lookup = synchronized(pendingLive) {
             pendingLive.getOrPut(key) {
@@ -550,7 +551,7 @@ fun VideoStage(
                     }
                     if (video != null) {
                         TextButton(
-                            enabled = !findingVideo && videoAllowed && canUseVideo,
+                            enabled = !findingVideo && canUseVideo,
                             onClick = {
                                 if (!videoAllowed) {
                                     showMobileDataDialog = true
@@ -636,12 +637,12 @@ fun VideoStage(
     val artworkOverlay: (@Composable BoxScope.() -> Unit)? =
         if (videoMode && !activeStreamUrl.isNullOrBlank() && activeVideoId != null) {
             ({
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
                     key(activeVideoId, activeStreamUrl) {
                         AudibleVideo(
                             streamUrl = activeStreamUrl,
                             playerConnection = playerConnection,
-                            startAtSongPosition = true,
+                            startAtSongPosition = selectedLive == null,
                             onFailure = {
                                 videoMode = false
                                 selectedLive = null
@@ -764,16 +765,26 @@ private fun AudibleVideo(
     }
 
     BoxWithConstraints(
-        modifier = modifier.clipToBounds(),
+        modifier = modifier.clipToBounds().background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         val size = videoSize
         val drawModifier = if (size == null) {
             Modifier.fillMaxSize()
         } else {
+            // Fit the whole video into the normal cover area. In fullscreen the available area
+            // grows, while the video's original aspect ratio remains intact instead of cropping it.
             val aspect = size.width * size.pixelWidthHeightRatio / size.height
-            val width = max(maxWidth.value, maxHeight.value * aspect)
-            val height = max(maxHeight.value, width / aspect)
+            val containerAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+            val width: Float
+            val height: Float
+            if (aspect >= containerAspect) {
+                width = maxWidth.value
+                height = width / aspect
+            } else {
+                height = maxHeight.value
+                width = height * aspect
+            }
             Modifier.requiredSize(width.dp, height.dp)
         }
         AndroidView(
