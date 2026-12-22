@@ -495,15 +495,6 @@ fun BottomSheetPlayer(
     val canUseVideoPlayback by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom =
         listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
-    val canPlayClassicVideo =
-        !isLive &&
-            mediaMetadata?.isEpisode != true &&
-            canUseVideoPlayback &&
-            !isCasting &&
-            !isListenTogetherGuest &&
-            !isInListenTogetherRoom &&
-            classicSongVideo?.playbackUrl != null
-
     LaunchedEffect(mediaMetadata?.id, isLive) {
         classicPlaybackMode = if (isLive) ClassicPlaybackMode.LIVE else ClassicPlaybackMode.MUSIC
     }
@@ -2583,6 +2574,14 @@ fun BottomSheetPlayer(
                                         isFullScreen = isFullScreen,
                                     )
                                 } else {
+                                    val showClassicVideoSurface =
+                                        playerDesign == PlayerDesign.CLASSIC &&
+                                            classicPlaybackMode == ClassicPlaybackMode.VIDEO &&
+                                            isVideoPlaybackActive
+                                    val showClassicLiveSurface =
+                                        playerDesign == PlayerDesign.CLASSIC &&
+                                            classicPlaybackMode == ClassicPlaybackMode.LIVE &&
+                                            isLive
                                     Thumbnail(
                                         sliderPositionProvider = sliderPositionProvider,
                                         modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
@@ -2597,31 +2596,18 @@ fun BottomSheetPlayer(
                                                 )
                                             }
                                         },
-                                        artworkContent = {
-                                            when {
-                                                playerDesign == PlayerDesign.CLASSIC &&
-                                                    classicPlaybackMode == ClassicPlaybackMode.VIDEO &&
-                                                    isVideoPlaybackActive ->
+                                        artworkContent =
+                                            if (showClassicVideoSurface || showClassicLiveSurface) {
+                                                {
                                                     MainPlayerVideoSurface(
                                                         song = mediaMetadata,
                                                         playerConnection = playerConnection,
                                                         modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                                                     )
-
-                                                playerDesign == PlayerDesign.CLASSIC &&
-                                                    classicPlaybackMode == ClassicPlaybackMode.LIVE &&
-                                                    isLive ->
-                                                    MainPlayerVideoSurface(
-                                                        song = mediaMetadata,
-                                                        playerConnection = playerConnection,
-                                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                                                    )
-
-                                                else -> null
-                                            }
-                                        }.takeIf { playerDesign == PlayerDesign.CLASSIC &&
-                                            ((classicPlaybackMode == ClassicPlaybackMode.VIDEO && isVideoPlaybackActive) ||
-                                                (classicPlaybackMode == ClassicPlaybackMode.LIVE && isLive)) },
+                                                }
+                                            } else {
+                                                null
+                                            },
                                     )
                                 }
                             }
