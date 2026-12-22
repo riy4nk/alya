@@ -482,7 +482,9 @@ class MusicService :
         streamUrl: String,
         positionMs: Long,
     ): Boolean {
-        if (!::player.isInitialized || streamUrl.isBlank()) return false
+        if (!::player.isInitialized || streamUrl.isBlank() || !videoModeAllowedState.value) return false
+        val initialMediaId = player.currentMediaItem?.mediaId ?: return false
+        if (initialMediaId in liveBroadcasts.value) return false
         var currentItem = player.currentMediaItem ?: return false
         var index = player.currentMediaItemIndex
         if (index == C.INDEX_UNSET) return false
