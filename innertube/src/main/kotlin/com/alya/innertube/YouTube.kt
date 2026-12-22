@@ -357,6 +357,10 @@ object YouTube {
             VideoArtRows.web(Json.parseToJsonElement(answer))
         }
 
+    /** Live performances are player alternatives, never normal song search results. */
+    suspend fun videoArtLiveRows(query: String): Result<List<WebVideoRow>> = videoArtWebRows(query)
+
+
     suspend fun searchContinuation(continuation: String): Result<SearchResult> =
         runCatching {
             val response = innerTube.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()
