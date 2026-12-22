@@ -8,6 +8,7 @@ package com.alya.music.ui.player
 
 import com.alya.music.ui.utils.ScrollsFor
 import com.alya.music.utils.loadedBitmap
+import com.alya.music.utils.YTPlayerUtils
 import com.alya.music.ui.utils.titleMarquee
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -366,11 +367,11 @@ fun BottomSheetPlayer(
         }
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isClassicVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
     val isKeepScreenOn by rememberPreference(KeepScreenOn, false)
-    // Video Art keeps the screen awake whatever the setting says. Every other design is
-    // something to listen to with the phone face down; this one is something to watch,
-    // and it used to go dark mid-video unless the setting had been found and turned on.
-    val keepScreenOn = isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO)
+    // Keep the display awake while the Classic player is showing a counterpart video too.
+    val keepScreenOn =
+        isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO || isClassicVideoPlaybackActive)
 
     DisposableEffect(playerBackground, playerDesign, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
@@ -479,6 +480,83 @@ fun BottomSheetPlayer(
     val castPosition by castHandler?.castPosition?.collectAsStateWithLifecycle() ?: remember { mutableLongStateOf(0L) }
     val castDuration by castHandler?.castDuration?.collectAsStateWithLifecycle() ?: remember { mutableLongStateOf(0L) }
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
+
+    // Classic exposes the switch only for the pair YouTube Music explicitly returns for this
+    // audio track. There is no title/artist search fallback in this playback path.
+    val classicVideoCounterpart =
+        if (playerDesign == PlayerDesign.CLASSIC && !isLive && mediaMetadata?.isEpisode != true) {
+            rememberClassicVideoCounterpart(mediaMetadata)
+        } else {
+            null
+        }
+    val classicVideoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
+    val isInListenTogetherRoom = listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
+    var isResolvingClassicVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
+    val classicVideoScope = rememberCoroutineScope()
+
+    LaunchedEffect(
+        playerDesign,
+        mediaMetadata?.id,
+        isLive,
+        isCasting,
+        isInListenTogetherRoom,
+        classicVideoCounterpart?.videoVideoId,
+        isClassicVideoPlaybackActive,
+    ) {
+        if (
+            isClassicVideoPlaybackActive &&
+            (playerDesign != PlayerDesign.CLASSIC ||
+                isCasting ||
+                isInListenTogetherRoom ||
+                isLive ||
+                classicVideoCounterpart?.songVideoId != mediaMetadata?.id)
+        ) {
+            playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
+        }
+    }
+
+    val onClassicMusicSelected: () -> Unit = {
+        if (playerConnection.service.isVideoPlaybackActive.value) {
+            // YouTube Music's counterpart is time-aligned: keep the same absolute timestamp.
+            playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
+        }
+    }
+
+    val onClassicVideoSelected: () -> Unit = {
+        val pair = classicVideoCounterpart
+        classicVideoScope.launch {
+            if (pair == null || isResolvingClassicVideo) return@launch
+            if (!classicVideoModeAllowed || isCasting || isInListenTogetherRoom || isListenTogetherGuest) {
+                Toast.makeText(context, "Video mode is unavailable during Cast, Listen Together or crossfade.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            isResolvingClassicVideo = true
+            try {
+                val streamUrl =
+                    withContext(Dispatchers.IO) {
+                        YTPlayerUtils.videoWithAudioStreamUrl(pair.videoVideoId)
+                    }
+                if (streamUrl.isNullOrBlank()) {
+                    Toast.makeText(context, "YouTube did not provide a video stream with its own audio. Music is unchanged.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                val currentPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                val started =
+                    playerConnection.service.playVideoForCurrentSong(
+                        expectedMediaId = pair.songVideoId,
+                        streamUrl = streamUrl,
+                        positionMs = currentPosition,
+                    )
+                if (!started) {
+                    Toast.makeText(context, "Could not start the official video. Music is unchanged.", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                isResolvingClassicVideo = false
+            }
+        }
+    }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -2468,6 +2546,32 @@ fun BottomSheetPlayer(
                                         modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                         isPlayerExpanded = isExpandedProvider,
                                         isListenTogetherGuest = isListenTogetherGuest,
+                                        headerContent = {
+                                            if (playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart != null) {
+                                                ClassicPlaybackModeSelector(
+                                                    isVideoMode = isClassicVideoPlaybackActive,
+                                                    isLoading = isResolvingClassicVideo,
+                                                    enabled = classicVideoModeAllowed &&
+                                                        !isCasting &&
+                                                        !isInListenTogetherRoom &&
+                                                        !isListenTogetherGuest,
+                                                    onMusic = onClassicMusicSelected,
+                                                    onVideo = onClassicVideoSelected,
+                                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                                                )
+                                            }
+                                        },
+                                        artworkContent =
+                                            if (playerDesign == PlayerDesign.CLASSIC && isClassicVideoPlaybackActive) {
+                                                {
+                                                    ClassicCounterpartVideoSurface(
+                                                        player = playerConnection.player,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
                                     )
                                 }
                             }
