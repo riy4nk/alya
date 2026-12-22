@@ -111,6 +111,27 @@ class VideoCounterpartTest {
     }
 
     @Test
+    fun rejectsUnavailableCounterpart() {
+        val original = pair()
+        val primaryVideo =
+            original.counterpart!!.first().counterpartRenderer!!.playlistPanelVideoRenderer!!
+                .copy(unplayableText = Runs(listOf(Run("Unavailable", null))))
+        val wrapper =
+            original.copy(
+                counterpart =
+                    listOf(
+                        original.counterpart.first().copy(
+                            counterpartRenderer =
+                                original.counterpart.first().counterpartRenderer!!.copy(
+                                    playlistPanelVideoRenderer = primaryVideo,
+                                ),
+                        ),
+                    ),
+            )
+        assertNull(NextPage.videoCounterpart(wrapper, "audio000001"))
+    }
+
+    @Test
     fun counterpartIsRequired() {
         val wrapper = pair().copy(counterpart = emptyList())
         assertNull(NextPage.videoCounterpart(wrapper, "audio000001"))
