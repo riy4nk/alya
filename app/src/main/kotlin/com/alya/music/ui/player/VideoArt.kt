@@ -11,7 +11,9 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +90,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
@@ -103,6 +108,14 @@ data class SongVideo(
     val videoId: String,
     val streamUrl: String,
     val synced: Boolean,
+)
+
+/** Verified and explicitly selected live-performance alternative. */
+data class LivePerformanceVideo(
+    val videoId: String,
+    val title: String,
+    val channel: String,
+    val length: Int,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -152,6 +165,24 @@ private object SongVideos {
                 }
             }
         return lookup.await()
+    }
+
+    suspend fun liveForSong(song: MediaMetadata): List<LivePerformanceVideo> {
+        if (song.title.isBlank()) return emptyList()
+        val picks = VideoArtFinder.findLive(
+            VideoArtSong(
+                title = song.title,
+                artists = VideoArtText.splitArtists(song.artists.map { it.name }),
+                length = song.duration.coerceAtLeast(0),
+            ),
+            webSearch = { query ->
+                YouTube.videoArtLiveRows(query).getOrElse { error ->
+                    Timber.tag("VideoArt").w(error, "live-performance search failed for ${song.id}")
+                    emptyList()
+                }
+            },
+        )
+        return picks.map { LivePerformanceVideo(it.videoId, it.title, it.channel, it.length) }
     }
 
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
@@ -371,6 +402,37 @@ fun VideoStage(
     modifier: Modifier = Modifier,
 ) {
     val video = rememberSongVideo(song)
+    val onMobile = rememberOnMobileData()
+    var videoMode by remember(song?.id) { mutableStateOf(false) }
+    var selectedLive by remember(song?.id) { mutableStateOf<LivePerformanceVideo?>(null) }
+    var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
+    var liveLoading by remember(song?.id) { mutableStateOf(false) }
+    var showLivePicker by remember(song?.id) { mutableStateOf(false) }
+    var audioVideoUrl by remember(song?.id) { mutableStateOf<String?>(null) }
+    var resolvingAudioVideo by remember(song?.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val activeVideoId = selectedLive?.videoId ?: video?.videoId
+    val isLiveAlternative = selectedLive != null
+
+    LaunchedEffect(videoMode, activeVideoId, onMobile) {
+        audioVideoUrl = null
+        if (!videoMode || activeVideoId.isNullOrBlank()) {
+            resolvingAudioVideo = false
+            return@LaunchedEffect
+        }
+        resolvingAudioVideo = true
+        val height = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT
+        audioVideoUrl = YTPlayerUtils.videoAudioStreamUrl(activeVideoId, height)
+        resolvingAudioVideo = false
+        if (audioVideoUrl == null) {
+            // A video-only stream is not enough: keep the working song player audible.
+            videoMode = false
+            selectedLive = null
+            Timber.tag("VideoArt").w("No muxed audio/video stream for $activeVideoId; staying in Song mode")
+        }
+    }
+
     Box(modifier.clipToBounds()) {
         AsyncImage(
             model = song?.thumbnailUrl,
@@ -378,9 +440,27 @@ fun VideoStage(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        video?.let {
-            key(it.streamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+
+        when {
+            videoMode && audioVideoUrl != null && activeVideoId != null -> {
+                key(activeVideoId, audioVideoUrl) {
+                    AudibleVideo(
+                        streamUrl = audioVideoUrl!!,
+                        playerConnection = playerConnection,
+                        startAtSongPosition = !isLiveAlternative,
+                        onFailure = {
+                            videoMode = false
+                            selectedLive = null
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            !videoMode -> video?.let {
+                key(it.streamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+            }
         }
+
         Box(
             Modifier
                 .fillMaxSize()
@@ -392,11 +472,172 @@ fun VideoStage(
                     ),
                 ),
         )
+
+        // One song stays one queue item. These choices only change the open player's source.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
+            TextButton(
+                onClick = {
+                    videoMode = false
+                    selectedLive = null
+                    showLivePicker = false
+                },
+            ) {
+                Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else Color.White)
+            }
+            TextButton(
+                enabled = video != null,
+                onClick = {
+                    selectedLive = null
+                    videoMode = true
+                    showLivePicker = false
+                },
+            ) {
+                Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
+            }
+            TextButton(
+                enabled = video != null,
+                onClick = {
+                    showLivePicker = !showLivePicker
+                    if (!showLivePicker && !liveLoading && liveResults.isEmpty() && song != null) {
+                        liveLoading = true
+                        scope.launch {
+                            liveResults = SongVideos.liveForSong(song)
+                            liveLoading = false
+                        }
+                    }
+                },
+            ) {
+                Text("Live", color = if (isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
+            }
+        }
+
+        if (resolvingAudioVideo) {
+            Text(
+                text = "Menyiapkan video…",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+
+        if (showLivePicker) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth(0.78f)
+                    .background(Color.Black.copy(alpha = 0.82f))
+                    .padding(8.dp),
+            ) {
+                Text("Pertunjukan langsung", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                when {
+                    liveLoading -> Text("Mencari video…", color = Color.White)
+                    liveResults.isEmpty() -> Text("Belum ada hasil yang cocok.", color = Color.White)
+                    else -> liveResults.take(5).forEach { candidate ->
+                        TextButton(
+                            onClick = {
+                                selectedLive = candidate
+                                videoMode = true
+                                showLivePicker = false
+                            },
+                        ) {
+                            Text(candidate.title, color = Color.White, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 /** Where, down the picture, it starts fading into the page below. */
 private const val STAGE_FADE_FROM = 0.5f
+
+/**
+ * An opt-in audiovisual player. It temporarily takes playback from the service player;
+ * PlayerConnection keeps the queue item unchanged and restores Song mode on disposal or failure.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun AudibleVideo(
+    streamUrl: String,
+    playerConnection: PlayerConnection,
+    startAtSongPosition: Boolean,
+    onFailure: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val inSight = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    var videoSize by remember { mutableStateOf<VideoSize?>(null) }
+    var attached by remember { mutableStateOf(false) }
+    var resumeWhenVisible by remember { mutableStateOf(false) }
+
+    val player = remember(streamUrl) {
+        val http = OkHttpClient.Builder().proxy(YouTube.proxy).build()
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+            .build()
+            .apply {
+                volume = 1f
+                setMediaItem(MediaItem.fromUri(streamUrl))
+            }
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(size: VideoSize) {
+                if (size.width > 0 && size.height > 0) videoSize = size
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Timber.tag("VideoArt").w(error, "A/V playback failed; returning to Song mode")
+                playerConnection.detachVideoPlayer(player)
+                onFailure()
+            }
+        }
+        player.addListener(listener)
+        attached = playerConnection.attachVideoPlayer(player, startAtSongPosition)
+        if (attached) player.prepare() else onFailure()
+        onDispose {
+            player.removeListener(listener)
+            playerConnection.detachVideoPlayer(player)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(inSight, player, attached) {
+        if (!attached) return@LaunchedEffect
+        if (!inSight) {
+            resumeWhenVisible = player.playWhenReady
+            player.pause()
+        } else if (resumeWhenVisible) {
+            player.play()
+            resumeWhenVisible = false
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val size = videoSize
+        val drawModifier = if (size == null) {
+            Modifier.fillMaxSize()
+        } else {
+            val aspect = size.width * size.pixelWidthHeightRatio / size.height
+            val width = max(maxWidth.value, maxHeight.value * aspect)
+            val height = max(maxHeight.value, width / aspect)
+            Modifier.requiredSize(width.dp, height.dp)
+        }
+        AndroidView(
+            factory = { TextureView(it).also(player::setVideoTextureView) },
+            modifier = drawModifier,
+        )
+    }
+}
 
 /**
  * The video, muted, filling the space the way the still artwork does and faded in over it once it
