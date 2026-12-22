@@ -480,6 +480,7 @@ fun VideoStage(
     // Discover which choices actually work when the song changes. The tabs are only drawn for
     // sources with a resolvable stream; unavailable Video or Live choices never become dead buttons.
     LaunchedEffect(song?.id, onMobile) {
+        if (isFullScreen) onToggleFullScreen()
         val requestedSong = song
         video = null
         liveResults = emptyList()
@@ -642,6 +643,7 @@ fun VideoStage(
                             onFailure = {
                                 videoMode = false
                                 selectedLive = null
+                                if (isFullScreen) onToggleFullScreen()
                                 videoLookupMessage = "Video gagal diputar. Lagu dilanjutkan."
                             },
                             modifier = Modifier.fillMaxSize(),
@@ -650,6 +652,7 @@ fun VideoStage(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
+                            .then(if (isFullScreen) Modifier.statusBarsPadding() else Modifier)
                             .padding(8.dp)
                             .size(44.dp)
                             .clip(CircleShape)
