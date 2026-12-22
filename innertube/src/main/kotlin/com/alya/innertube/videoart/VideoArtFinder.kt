@@ -7,16 +7,15 @@ import com.alya.innertube.videoart.VideoArtText.coreTitle
 import com.alya.innertube.videoart.VideoArtText.fold
 import com.alya.innertube.videoart.VideoArtText.hasGoodWord
 import com.alya.innertube.videoart.VideoArtText.words
-import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.min
 
 /** The song a video is wanted for. [length] in seconds, 0 when not known. */
 data class VideoArtSong(
     val title: String,
     val artists: List<String>,
     val length: Int,
+    val album: String? = null,
 )
 
 enum class VideoArtSource {
@@ -183,12 +182,8 @@ object VideoArtFinder {
                 notes += "x ${row.title.take(40)} ($bad)"
                 return@forEachIndexed
             }
-            if (row.length != 0 &&
-                (row.length < 60 || (length != 0 && row.length > max(length * 2, length + 240)))
-            ) {
-                notes += "x ${row.title.take(40)} (length ${row.length})"
-                return@forEachIndexed
-            }
+            // Official videos can contain extended intros/outros or alternate edits.
+            // Duration is intentionally not a rejection condition.
             val byArtist = artists.any { contains(it, row.channel) }
             val titleWords = words(row.title).toHashSet()
             val named = artists.any { contains(it, row.title) } || firsts.any { it in titleWords }
@@ -211,7 +206,6 @@ object VideoArtFinder {
             score += if (byArtist) 3 else 0
             score += if (hasGoodWord(row.title)) 2 else 0
             score += 0.6 * log10(max(row.views, 1L).toDouble())
-            if (length != 0 && row.length != 0) score -= min(abs(row.length - length) / 60.0, 3.0)
             score -= 0.05 * rank
             kept += score to row
         }
