@@ -56,8 +56,8 @@ data class VideoArtResult(
  * 3. The artist's own lyric video, when that is all there is.
  */
 object VideoArtFinder {
-    /** How many YouTube Music rows are looked through. */
-    const val MUSIC_CANDIDATES = 10
+    /** Total YouTube Music candidates considered across the query variants. */
+    const val MUSIC_CANDIDATES = 30
 
     /** How many everyday YouTube videos are looked through. */
     const val WEB_CANDIDATES = 15
@@ -68,8 +68,10 @@ object VideoArtFinder {
     private const val OMV = "MUSIC_VIDEO_TYPE_OMV"
 
     /**
-     * [musicSearch] and [webSearch] are asked only when needed: everyday YouTube only when
-     * YouTube Music had no real video.
+     * Search like a music catalogue, not with one brittle query. YouTube Music can return
+     * different official videos for title-only, artist and album-qualified searches.
+     * Durations are deliberately not used to discard candidates: official videos often have
+     * different intros, outros and edits from the audio release.
      */
     suspend fun find(
         song: VideoArtSong,
@@ -79,22 +81,43 @@ object VideoArtFinder {
         webCandidates: Int = WEB_CANDIDATES,
         officialOnly: Boolean = false,
     ): VideoArtResult {
-        val main = song.artists.firstOrNull().orEmpty()
-        val musicRows = musicSearch("${song.title} $main".trim()).take(musicCandidates)
-        // YouTube Music can label an artist-uploaded tour recording as an OMV. Those are not the
-        // official music video requested by the playback selector, even when the title includes
-        // the exact song name and the channel belongs to the artist.
-        val candidates =
-            if (officialOnly) {
-                musicRows.filterNot { row -> words(fold(row.title)).contains("tour") }
-            } else {
-                musicRows
+        val artists = song.artists.map(String::trim).filter(String::isNotEmpty).distinct()
+        val title = coreTitle(song.title).ifBlank { song.title }.trim()
+        val queries = buildList {
+            artists.forEach { add("$title $it") }
+            song.album?.takeIf { it.isNotBlank() }?.let { add("$title $it") }
+            add(title)
+        }.map(String::trim).filter(String::isNotEmpty).distinct()
+
+        val musicRows = LinkedHashMap<String, MusicVideoRow>()
+        for (query in queries) {
+            val remaining = (musicCandidates - musicRows.size).coerceAtLeast(0)
+            if (remaining == 0) break
+            musicSearch(query).forEach { row ->
+                if (row.videoId !in musicRows && musicRows.size < musicCandidates) {
+                    musicRows[row.videoId] = row
+                }
             }
-        val official = pickOfficial(song, candidates)
-        if (official != null && official.source == VideoArtSource.OFFICIAL) return VideoArtResult(official)
-        // Playback mode requires the artist's official music video; never substitute a scored upload or lyric video.
-        if (officialOnly) return VideoArtResult(null, listOf("no official music video found"))
-        val scored = pickScored(song, webSearch("${coreTitle(song.title)} $main".trim()).take(webCandidates))
+        }
+
+        val official = pickOfficial(song, musicRows.values.toList())
+        if (official != null && official.source == VideoArtSource.OFFICIAL) {
+            return VideoArtResult(official)
+        }
+        // Video mode never silently substitutes a lyric upload or an unrelated web result.
+        if (officialOnly) return VideoArtResult(null, listOf("no matching official music video found"))
+
+        val webRows = LinkedHashMap<String, WebVideoRow>()
+        for (query in queries) {
+            val remaining = (webCandidates - webRows.size).coerceAtLeast(0)
+            if (remaining == 0) break
+            webSearch(query).forEach { row ->
+                if (row.videoId !in webRows && webRows.size < webCandidates) {
+                    webRows[row.videoId] = row
+                }
+            }
+        }
+        val scored = pickScored(song, webRows.values.toList())
         if (scored.pick != null) return scored
         if (official != null) return VideoArtResult(official)
         return VideoArtResult(null, scored.notes.take(6))
@@ -115,17 +138,21 @@ object VideoArtFinder {
 
         val candidates =
             rows.filter { row ->
-                row.musicVideoType == OMV &&
+                // OMV is strong evidence, but some catalogue rows omit the type.
+                // A matching artist/uploader plus the complete song title is still useful;
+                // explicitly non-OMV rows remain excluded in official-only playback.
+                (row.musicVideoType == OMV || row.musicVideoType == null) &&
                     own(row) &&
                     contains(core, row.title) &&
                     (badWord(row.title, song.title) == null || lyricOnly(row))
             }
 
         fun score(row: MusicVideoRow): Double {
-            val near =
-                if (song.length != 0 && row.length != 0) min(abs(row.length - song.length) / 60.0, 2.0) else 0.0
-            // The artist's own lyric video only when there is nothing better, anywhere.
-            return 0.8 * log10(max(row.views, 1L).toDouble()) - near - (if (lyricOnly(row)) 100 else 0)
+            // Duration is not a matching criterion: official music videos often differ from
+            // the audio release. Use OMV metadata and popularity only to rank valid matches.
+            val officialBonus = if (row.musicVideoType == OMV) 1.0 else 0.0
+            return 0.8 * log10(max(row.views, 1L).toDouble()) + officialBonus -
+                (if (lyricOnly(row)) 100 else 0)
         }
 
         val best = candidates.maxByOrNull { score(it) } ?: return null
