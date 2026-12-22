@@ -2567,6 +2567,8 @@ fun BottomSheetPlayer(
                                                 )
                                             }
                                         },
+                                        reserveHeaderSpace =
+                                            playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart != null,
                                         artworkContent =
                                             if (playerDesign == PlayerDesign.CLASSIC && isClassicVideoPlaybackActive) {
                                                 {
