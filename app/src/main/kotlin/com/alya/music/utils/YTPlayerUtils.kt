@@ -528,6 +528,52 @@ object YTPlayerUtils {
             null
         }
 
+    /**
+     * Resolve a progressive MP4 that carries its own picture and audio for Classic's
+     * YouTube Music counterpart mode. This is deliberately separate from [videoStreamUrl],
+     * which selects silent adaptive video-only formats for background artwork.
+     *
+     * YouTube does not expose a muxed file for every video. When none is available, this returns
+     * null and the player stays on Music rather than pairing the picture with another song's
+     * audio. Adaptive DASH merging can be added separately without weakening that guarantee.
+     */
+    suspend fun videoWithAudioStreamUrl(
+        videoId: String,
+        maxHeight: Int = 480,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
+                val response =
+                    YouTube.player(videoId, null, client, null, null)
+                        .onFailure { Timber.tag(logTag).d("counterpart A/V: ${client.clientName} refused: ${it.message}") }
+                        .getOrNull()
+                        ?: continue
+                if (response.playabilityStatus.status != "OK") continue
+
+                // A progressive MP4 has both an H.264 video track and AAC audio track in one URL.
+                val format =
+                    response.streamingData
+                        ?.formats
+                        .orEmpty()
+                        .filter { candidate ->
+                            !candidate.isAudio &&
+                                (candidate.height ?: 0) in 1..maxHeight &&
+                                candidate.mimeType.startsWith("video/mp4") &&
+                                "avc1" in candidate.mimeType &&
+                                "mp4a" in candidate.mimeType &&
+                                candidate.audioQuality != null &&
+                                (candidate.audioChannels ?: 0) > 0 &&
+                                !candidate.url.isNullOrBlank()
+                        }.maxByOrNull { it.height ?: 0 }
+                        ?: continue
+
+                val url = format.url?.takeIf { it.isNotBlank() } ?: continue
+                Timber.tag(logTag).d("counterpart A/V: ${format.height}p progressive MP4 from ${client.clientName}")
+                return@withContext url
+            }
+            null
+        }
+
     suspend fun playerResponseForPlayback(
         videoId: String,
         playlistId: String? = null,
