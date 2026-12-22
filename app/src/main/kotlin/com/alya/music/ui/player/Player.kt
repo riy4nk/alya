@@ -344,7 +344,7 @@ fun BottomSheetPlayer(
     // light mode — so it takes the plain colours; sideways the video fills the screen and the
     // chosen style comes back.
     val playerBackground =
-        if (playerDesign == PlayerDesign.VIDEO && !isLandscape) PlayerBackgroundStyle.DEFAULT else chosenPlayerBackground
+        chosenPlayerBackground
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT,
@@ -370,7 +370,7 @@ fun BottomSheetPlayer(
     // Video Art keeps the screen awake whatever the setting says. Every other design is
     // something to listen to with the phone face down; this one is something to watch,
     // and it used to go dark mid-video unless the setting had been found and turned on.
-    val keepScreenOn = isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO)
+    val keepScreenOn = isPlaying && isKeepScreenOn
 
     DisposableEffect(playerBackground, playerDesign, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
@@ -384,7 +384,7 @@ fun BottomSheetPlayer(
 
                 PlayerBackgroundStyle.DEFAULT -> {
                     // The Video design's status bar sits over its video, so it stays light.
-                    insetsController.isAppearanceLightStatusBars = !useDarkTheme && playerDesign != PlayerDesign.VIDEO
+                    insetsController.isAppearanceLightStatusBars = !useDarkTheme
                 }
             }
 
@@ -2159,7 +2159,6 @@ fun BottomSheetPlayer(
                 }
                 if (playerDesign.fillsScreen && !showInlineLyrics) {
                     FullArtPortrait(
-                        design = playerDesign,
                         mediaMetadata = mediaMetadata,
                         playerConnection = playerConnection,
                         playerSeeker = playerSeeker,
@@ -2468,7 +2467,7 @@ fun BottomSheetPlayer(
                                         playerConnection = playerConnection,
                                         background = MaterialTheme.colorScheme.surface,
                                         modifier = Modifier.fillMaxSize(),
-                                        songContent = {
+                                        songContent = { stageContent ->
                                             Thumbnail(
                                                 sliderPositionProvider = sliderPositionProvider,
                                                 modifier = Modifier
@@ -2476,6 +2475,8 @@ fun BottomSheetPlayer(
                                                     .nestedScroll(state.preUpPostDownNestedScrollConnection),
                                                 isPlayerExpanded = isExpandedProvider,
                                                 isListenTogetherGuest = isListenTogetherGuest,
+                                                artworkTopContent = stageContent.modeControls,
+                                                artworkOverlay = stageContent.artworkOverlay,
                                             )
                                         },
                                     )
@@ -2943,7 +2944,6 @@ private fun BoxScope.LandscapePlayer(
             if (playerDesign.fillsScreen && !showInlineLyrics) {
                 FullArtBackground(
                     song = mediaMetadata,
-                    design = playerDesign,
                     modifier = Modifier
                         .fillMaxSize()
                         .doubleTapToSeek(playerSeeker, isRtlLayout, enabled = !isListenTogetherGuest),
@@ -3128,7 +3128,7 @@ private fun BoxScope.LandscapePlayer(
 
                                 // Full art covers the whole screen behind this Row, so its
                                 // half is left to the artwork itself.
-                                PlayerDesign.FULL_ART, PlayerDesign.VIDEO -> Box(Modifier.fillMaxSize())
+                                PlayerDesign.FULL_ART -> Box(Modifier.fillMaxSize())
 
                                 PlayerDesign.CLASSIC ->
                                     VideoStage(
@@ -3136,13 +3136,15 @@ private fun BoxScope.LandscapePlayer(
                                         playerConnection = playerConnection,
                                         background = MaterialTheme.colorScheme.surface,
                                         modifier = Modifier.fillMaxSize().animateContentSize(),
-                                        songContent = {
+                                        songContent = { stageContent ->
                                             Thumbnail(
                                                 sliderPositionProvider = sliderPositionProvider,
                                                 modifier = Modifier.fillMaxSize().animateContentSize(),
                                                 isPlayerExpanded = isExpandedProvider,
                                                 isLandscape = true,
                                                 isListenTogetherGuest = isListenTogetherGuest,
+                                                artworkTopContent = stageContent.modeControls,
+                                                artworkOverlay = stageContent.artworkOverlay,
                                             )
                                         },
                                     )
@@ -3679,9 +3681,7 @@ private fun RingIconButton(
  */
 @Composable
 private fun FullArtPortrait(
-    design: PlayerDesign,
     mediaMetadata: MediaMetadata?,
-    playerConnection: PlayerConnection,
     playerSeeker: PlayerSeeker,
     isRtlLayout: Boolean,
     isListenTogetherGuest: Boolean,
@@ -3689,53 +3689,34 @@ private fun FullArtPortrait(
     bottomPadding: Dp,
     controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit,
 ) {
-    val video = design == PlayerDesign.VIDEO
     Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .animateContentSize()
-                .doubleTapToSeek(playerSeeker, isRtlLayout, enabled = !isListenTogetherGuest),
+        modifier = Modifier
+            .fillMaxSize()
+            .animateContentSize()
+            .doubleTapToSeek(playerSeeker, isRtlLayout, enabled = !isListenTogetherGuest),
     ) {
-        if (video) {
-            val page = MaterialTheme.colorScheme.background
-            Box(Modifier.fillMaxSize().background(page))
-            VideoStage(
-                song = mediaMetadata,
-                playerConnection = playerConnection,
-                background = page,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(VideoStageShare),
-            )
-            // On mobile data the artwork stands in for the video, and the listener is told once
-            // that they can have the video anyway.
-            val onMobile = rememberOnMobileData()
-            val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
-            val (asked, setAsked) = rememberPreference(VideoOnMobileAskedKey, defaultValue = false)
-            if (onMobile && !videoOnMobile && !asked) {
-                MobileDataVideoDialog(onDismiss = { setAsked(true) })
-            }
-        } else {
-            FullArtBackground(song = mediaMetadata, design = design, modifier = Modifier.fillMaxSize())
-        }
+        FullArtBackground(
+            song = mediaMetadata,
+            modifier = Modifier.fillMaxSize(),
+        )
         SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-        // "Now Playing" + source header centred at the top, over the picture (same as the classic
-        // ThumbnailHeader, white with shadows for readability).
-        val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
-        val headerStyle = MaterialTheme.typography.titleMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f))
-        val headerColor = if (video) Color.White else textColor
+        val queueTitle by LocalPlayerConnection.current?.queueTitle?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(null) }
+        val headerStyle = MaterialTheme.typography.titleMedium.copy(
+            shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f),
+        )
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                    .padding(top = 14.dp, start = 48.dp, end = 48.dp),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                .padding(top = 14.dp, start = 48.dp, end = 48.dp),
         ) {
             Text(
                 text = stringResource(R.string.now_playing),
                 style = headerStyle,
                 fontWeight = FontWeight.Bold,
-                color = headerColor,
+                color = textColor,
             )
             val playingFrom = queueTitle ?: mediaMetadata?.album?.title
             if (!playingFrom.isNullOrBlank()) {
@@ -3743,7 +3724,7 @@ private fun FullArtPortrait(
                 Text(
                     text = playingFrom,
                     style = headerStyle,
-                    color = headerColor.copy(alpha = 0.8f),
+                    color = textColor.copy(alpha = 0.8f),
                     maxLines = 1,
                     modifier = Modifier.titleMarquee(),
                 )
@@ -3751,23 +3732,17 @@ private fun FullArtPortrait(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                    .padding(bottom = bottomPadding),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                .padding(bottom = bottomPadding),
         ) {
-            mediaMetadata?.let {
-                controlsContent(it)
-            }
+            mediaMetadata?.let { controlsContent(it) }
             Spacer(Modifier.height(30.dp))
         }
     }
 }
-
-/** How much of the screen, from the top, the Video design's picture fills standing up. */
-internal const val VideoStageShare = 0.70f
 
 /**
  * FULL_ART and VIDEO backgrounds over the whole screen: album art behind a scrim. In VIDEO —
@@ -3777,41 +3752,16 @@ internal const val VideoStageShare = 0.70f
 @Composable
 private fun FullArtBackground(
     song: MediaMetadata?,
-    design: PlayerDesign,
     modifier: Modifier = Modifier,
-    // Sideways the controls stand on the right, so the artwork is darkened towards that side
-    // instead of towards the bottom.
     horizontal: Boolean = false,
 ) {
     Box(modifier = modifier) {
-        if (design == PlayerDesign.VIDEO) {
-            val playerConnection = LocalPlayerConnection.current
-            if (playerConnection != null) {
-                // Reuse the same opt-in mode controller in landscape so rotation does not
-                // silently remove the Song / Video controls. Draw this once; the stage already
-                // owns its album-art fallback and video surface.
-                VideoStage(
-                    song = song,
-                    playerConnection = playerConnection,
-                    background = MaterialTheme.colorScheme.background,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                AsyncImage(
-                    model = song?.thumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        } else {
-            AsyncImage(
-                model = song?.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        AsyncImage(
+            model = song?.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
         val stops = arrayOf(
             0.0f to Color.Black.copy(alpha = 0.40f),
             0.35f to Color.Transparent,
@@ -3820,16 +3770,15 @@ private fun FullArtBackground(
             1.0f to Color.Black.copy(alpha = 0.95f),
         )
         Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (horizontal) {
-                            Brush.horizontalGradient(colorStops = stops)
-                        } else {
-                            Brush.verticalGradient(colorStops = stops)
-                        },
-                    ),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (horizontal) {
+                        Brush.horizontalGradient(colorStops = stops)
+                    } else {
+                        Brush.verticalGradient(colorStops = stops)
+                    },
+                ),
         )
     }
 }
