@@ -2463,11 +2463,21 @@ fun BottomSheetPlayer(
                                         isFullScreen = isFullScreen,
                                     )
                                 } else {
-                                    Thumbnail(
-                                        sliderPositionProvider = sliderPositionProvider,
-                                        modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
-                                        isPlayerExpanded = isExpandedProvider,
-                                        isListenTogetherGuest = isListenTogetherGuest,
+                                    VideoStage(
+                                        song = mediaMetadata,
+                                        playerConnection = playerConnection,
+                                        background = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier.fillMaxSize(),
+                                        songContent = {
+                                            Thumbnail(
+                                                sliderPositionProvider = sliderPositionProvider,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .nestedScroll(state.preUpPostDownNestedScrollConnection),
+                                                isPlayerExpanded = isExpandedProvider,
+                                                isListenTogetherGuest = isListenTogetherGuest,
+                                            )
+                                        },
                                     )
                                 }
                             }
