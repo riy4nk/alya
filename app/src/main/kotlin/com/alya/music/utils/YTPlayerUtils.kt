@@ -560,8 +560,10 @@ object YTPlayerUtils {
                                 (candidate.height ?: 0) in 1..maxHeight &&
                                 candidate.mimeType.startsWith("video/mp4") &&
                                 "avc1" in candidate.mimeType &&
+                                "mp4a" in candidate.mimeType &&
                                 candidate.audioQuality != null &&
-                                (candidate.audioChannels ?: 0) > 0
+                                (candidate.audioChannels ?: 0) > 0 &&
+                                !candidate.url.isNullOrBlank()
                         }.maxByOrNull { it.height ?: 0 }
                         ?: continue
                 val url = format.url?.takeIf { it.isNotBlank() } ?: continue
