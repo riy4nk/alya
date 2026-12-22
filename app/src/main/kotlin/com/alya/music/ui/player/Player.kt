@@ -513,6 +513,17 @@ fun BottomSheetPlayer(
         }
     }
 
+    // A temporary video URL is meaningful only in Classic's local playback mode. Never carry it
+    // into another player layout, casting, or a Listen Together session.
+    LaunchedEffect(playerDesign, isCasting, isInListenTogetherRoom, mediaMetadata?.id) {
+        if ((playerDesign != PlayerDesign.CLASSIC || isCasting || isInListenTogetherRoom) &&
+            playerConnection.service.isVideoPlaybackActive.value
+        ) {
+            playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
+            classicPlaybackMode = ClassicPlaybackMode.MUSIC
+        }
+    }
+
     val onClassicModeSelected: (ClassicPlaybackMode) -> Unit = { mode ->
         when (mode) {
             ClassicPlaybackMode.MUSIC -> {
@@ -2078,7 +2089,6 @@ fun BottomSheetPlayer(
                     isFullScreen = isFullScreen,
                     isLive = isLive,
                     classicPlaybackMode = classicPlaybackMode,
-                    classicSongVideo = classicSongVideo,
                     isVideoPlaybackActive = isVideoPlaybackActive,
                     canPlayClassicVideo = canPlayClassicVideo,
                     onClassicModeSelected = onClassicModeSelected,
@@ -3008,7 +3018,6 @@ private fun BoxScope.LandscapePlayer(
     isFullScreen: Boolean,
     isLive: Boolean,
     classicPlaybackMode: ClassicPlaybackMode,
-    classicSongVideo: SongVideo?,
     isVideoPlaybackActive: Boolean,
     canPlayClassicVideo: Boolean,
     onClassicModeSelected: (ClassicPlaybackMode) -> Unit,
