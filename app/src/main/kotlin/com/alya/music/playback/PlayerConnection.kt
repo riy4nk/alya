@@ -395,19 +395,22 @@ class PlayerConnection(
     fun detachVideoPlayer(videoPlayer: ExoPlayer, restoreSong: Boolean = true) {
         if (alternateVideoPlayer !== videoPlayer) return
         runCatching {
+            val resume = videoPlayer.playWhenReady && videoPlayer.playbackState != STATE_ENDED
+            val position = if (
+                alternateVideoFollowsSongPosition &&
+                videoPlayer.playbackState != Player.STATE_IDLE
+            ) {
+                videoPlayer.currentPosition.coerceAtLeast(0L)
+            } else {
+                alternateVideoSavedPosition
+            }
+            // Stop the alternate source before handing control back or changing queue items;
+            // otherwise the new song and old video can overlap for a moment.
+            videoPlayer.pause()
             videoPlayer.removeListener(alternateVideoListener)
             alternateVideoPlayer = null
             alternateVideoIsPlaying.value = null
             if (restoreSong) {
-                val position = if (
-                    alternateVideoFollowsSongPosition &&
-                    videoPlayer.playbackState != Player.STATE_IDLE
-                ) {
-                    videoPlayer.currentPosition.coerceAtLeast(0L)
-                } else {
-                    alternateVideoSavedPosition
-                }
-                val resume = videoPlayer.playWhenReady && videoPlayer.playbackState != STATE_ENDED
                 player.seekTo(position)
                 player.playWhenReady = resume
             }
