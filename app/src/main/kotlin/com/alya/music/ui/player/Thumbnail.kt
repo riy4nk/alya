@@ -262,8 +262,10 @@ fun Thumbnail(
     val currentItem by remember { derivedStateOf { thumbnailLazyGridState.firstVisibleItemIndex } }
     val itemScrollOffset by remember { derivedStateOf { thumbnailLazyGridState.firstVisibleItemScrollOffset } }
 
-    // Handle swipe to change song
-    LaunchedEffect(itemScrollOffset) {
+    // The carousel is not composed while the Classic player replaces its artwork with video.
+    // Do not drive an unattached LazyGridState from the carousel's position effects.
+    LaunchedEffect(itemScrollOffset, artworkContent != null) {
+        if (artworkContent != null) return@LaunchedEffect
         if (!thumbnailLazyGridState.isScrollInProgress || !swipeThumbnail || itemScrollOffset != 0 || currentMediaIndex < 0) return@LaunchedEffect
 
         if (currentItem > currentMediaIndex && canSkipNext) {
@@ -274,7 +276,8 @@ fun Thumbnail(
     }
 
     // Update position when song changes
-    LaunchedEffect(mediaMetadata, canSkipPrevious, canSkipNext) {
+    LaunchedEffect(mediaMetadata, canSkipPrevious, canSkipNext, artworkContent != null) {
+        if (artworkContent != null) return@LaunchedEffect
         val index = maxOf(0, currentMediaIndex)
         if (index >= 0 && index < mediaItems.size) {
             try {
@@ -285,7 +288,8 @@ fun Thumbnail(
         }
     }
 
-    LaunchedEffect(playerConnection.player.currentMediaItemIndex) {
+    LaunchedEffect(playerConnection.player.currentMediaItemIndex, artworkContent != null) {
+        if (artworkContent != null) return@LaunchedEffect
         val index = mediaItemsData.currentIndex
         if (index >= 0 && index != currentItem) {
             thumbnailLazyGridState.scrollToItem(index)
