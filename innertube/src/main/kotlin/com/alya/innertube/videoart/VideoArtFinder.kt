@@ -88,6 +88,43 @@ object VideoArtFinder {
     }
 
     /**
+     * Finds optional live-performance alternatives for the player. Kept separate from [find]:
+     * a concert recording must never become the canonical video for a song or a queue item.
+     * Results are opt-in and must not autoplay.
+     */
+    suspend fun findLive(
+        song: VideoArtSong,
+        webSearch: suspend (String) -> List<WebVideoRow>,
+        candidates: Int = WEB_CANDIDATES,
+    ): List<VideoArtPick> {
+        if (song.title.isBlank() || song.artists.isEmpty()) return emptyList()
+        val artist = song.artists.first()
+        val liveWords = listOf("live", "concert", "live performance", "live at", "live session")
+        return webSearch("${coreTitle(song.title)} $artist live concert")
+            .asSequence()
+            .take(candidates)
+            .filter { row ->
+                val title = fold(row.title)
+                liveWords.any { fold(it) in title } &&
+                    contains(coreTitle(song.title), row.title) &&
+                    (row.artistBadge || row.verified) &&
+                    (contains(artist, row.channel) || contains(artist, row.title))
+            }
+            .distinctBy { it.videoId }
+            .take(5)
+            .map { row ->
+                VideoArtPick(
+                    videoId = row.videoId,
+                    title = row.title,
+                    length = row.length,
+                    source = VideoArtSource.SCORED,
+                    score = null,
+                    channel = row.channel,
+                )
+            }.toList()
+    }
+
+    /**
      * The official music video among YouTube Music's [rows]: [VideoArtSource.OFFICIAL] for a real
      * video, [VideoArtSource.LYRIC] when the artist's lyric video is the only one, else null.
      */
