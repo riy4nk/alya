@@ -204,6 +204,7 @@ fun Thumbnail(
     isListenTogetherGuest: Boolean = false,
     artworkTopContent: (@Composable () -> Unit)? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    artworkFullScreen: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -326,7 +327,7 @@ fun Thumbnail(
             exit = fadeOut(),
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (!isLandscape) Modifier.statusBarsPadding() else Modifier),
+                .then(if (!isLandscape && !artworkFullScreen) Modifier.statusBarsPadding() else Modifier),
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -334,7 +335,7 @@ fun Thumbnail(
                 verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top
             ) {
                 // Now Playing header - hide in landscape mode
-                if (!isLandscape) {
+                if (!isLandscape && !artworkFullScreen) {
                     ThumbnailHeader(
                         queueTitle = queueTitle,
                         albumTitle = mediaMetadata?.album?.title,
@@ -344,7 +345,7 @@ fun Thumbnail(
 
                 // Optional player mode controls sit between the title and the artwork,
                 // rather than over the status bar or on top of the cover.
-                artworkTopContent?.invoke()
+                if (!artworkFullScreen) artworkTopContent?.invoke()
 
                 // Thumbnail content
                 BoxWithConstraints(
@@ -367,14 +368,25 @@ fun Thumbnail(
                     
                     if (artworkOverlay != null) {
                         Box(
-                            modifier = Modifier
-                                .size(dimensions.thumbnailSize)
-                                .clip(RoundedCornerShape(dimensions.cornerRadius))
-                                .doubleTapToSeek(
-                                    playerSeeker,
-                                    layoutDirection == LayoutDirection.Rtl,
-                                    enabled = !isListenTogetherGuest,
-                                ),
+                            modifier = if (artworkFullScreen) {
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black)
+                                    .doubleTapToSeek(
+                                        playerSeeker,
+                                        layoutDirection == LayoutDirection.Rtl,
+                                        enabled = !isListenTogetherGuest,
+                                    )
+                            } else {
+                                Modifier
+                                    .size(dimensions.thumbnailSize)
+                                    .clip(RoundedCornerShape(dimensions.cornerRadius))
+                                    .doubleTapToSeek(
+                                        playerSeeker,
+                                        layoutDirection == LayoutDirection.Rtl,
+                                        enabled = !isListenTogetherGuest,
+                                    )
+                            },
                         ) {
                             artworkOverlay()
                         }
