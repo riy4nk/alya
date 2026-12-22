@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -65,7 +64,6 @@ fun ClassicCounterpartVideoSurface(
     player: ExoPlayer,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val surface = remember(player) { mutableStateOf<TextureView?>(null) }
     val videoSize =
         remember(player) {
