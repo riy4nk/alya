@@ -539,7 +539,7 @@ object YTPlayerUtils {
      */
     suspend fun videoWithAudioStreamUrl(
         videoId: String,
-        maxHeight: Int = 480,
+        maxHeight: Int = 720,
     ): String? =
         withContext(Dispatchers.IO) {
             for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
