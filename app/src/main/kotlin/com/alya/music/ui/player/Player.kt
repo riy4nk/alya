@@ -3766,24 +3766,33 @@ private fun FullArtBackground(
     horizontal: Boolean = false,
 ) {
     Box(modifier = modifier) {
-        AsyncImage(
-            model = song?.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
         if (design == PlayerDesign.VIDEO) {
             val playerConnection = LocalPlayerConnection.current
             if (playerConnection != null) {
                 // Reuse the same opt-in mode controller in landscape so rotation does not
-                // silently remove the Song / Video controls.
+                // silently remove the Song / Video controls. Draw this once; the stage already
+                // owns its album-art fallback and video surface.
                 VideoStage(
                     song = song,
                     playerConnection = playerConnection,
                     background = MaterialTheme.colorScheme.background,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                AsyncImage(
+                    model = song?.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
+        } else {
+            AsyncImage(
+                model = song?.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         val stops = arrayOf(
             0.0f to Color.Black.copy(alpha = 0.40f),
