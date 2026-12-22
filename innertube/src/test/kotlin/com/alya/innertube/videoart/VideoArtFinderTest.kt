@@ -51,6 +51,27 @@ class VideoArtFinderTest {
     }
 
     @Test
+    fun officialOnlyDoesNotFallBackToScoredOrLyricVideos() {
+        val sample = VideoArtSamples.dynamite
+        val withoutOfficial =
+            sample.music.filter { it.videoId != "gdZLi9oWNZg" }
+        val asked = Asked()
+        val result =
+            runBlocking {
+                VideoArtFinder.find(
+                    sample.song,
+                    musicSearch = { asked.music += it; withoutOfficial },
+                    webSearch = { asked.web += it; sample.web },
+                    officialOnly = true,
+                )
+            }
+
+        assertNull(result.pick)
+        assertEquals(listOf("Dynamite BTS"), asked.music)
+        assertTrue("official-only mode must not search ordinary YouTube", asked.web.isEmpty())
+    }
+
+    @Test
     fun dynamiteOnEverydayYouTubeAlsoFindsTheMusicVideo() {
         val sample = VideoArtSamples.dynamite
         val result = VideoArtFinder.pickScored(sample.song, sample.web)
