@@ -202,18 +202,26 @@ private object SongVideos {
                             }
                         },
                     )
-                    val playable = picks.asSequence().take(3).mapNotNull { pick ->
-                        val url = runCatching {
+                    val playable = mutableListOf<LivePerformanceVideo>()
+                    // Stream resolution is suspend; use a normal coroutine loop rather than
+                    // Sequence.mapNotNull, whose transform cannot call suspend functions.
+                    for (pick in picks.take(3)) {
+                        val url = try {
                             YTPlayerUtils.videoAudioStreamUrl(pick.videoId, maxHeight)
-                        }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                        LivePerformanceVideo(
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Timber.tag("VideoArt").w(error, "Could not resolve live stream for ${pick.videoId}")
+                            null
+                        }?.takeIf(String::isNotBlank) ?: continue
+                        playable += LivePerformanceVideo(
                             videoId = pick.videoId,
                             title = pick.title,
                             channel = pick.channel.orEmpty(),
                             length = pick.length,
                             streamUrl = url,
                         )
-                    }.toList()
+                    }
                     knownLive.put(key, FoundLive(playable, SystemClock.elapsedRealtime()))
                     synchronized(pendingLive) { pendingLive.remove(key) }
                     playable
