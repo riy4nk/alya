@@ -439,6 +439,7 @@ fun VideoStage(
     var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
     var liveLoading by remember(song?.id) { mutableStateOf(false) }
     var showLivePicker by remember(song?.id) { mutableStateOf(false) }
+    var showMobileDataDialog by remember(song?.id) { mutableStateOf(false) }
     var audioVideoUrl by remember(song?.id) { mutableStateOf<String?>(null) }
     var resolvingAudioVideo by remember(song?.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -503,8 +504,12 @@ fun VideoStage(
                     Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 }
                 TextButton(
-                    enabled = song != null && !findingVideo && videoAllowed && canUseVideo,
+                    enabled = song != null && !findingVideo && canUseVideo,
                     onClick = {
+                        if (!videoAllowed) {
+                            showMobileDataDialog = true
+                            return@TextButton
+                        }
                         val requestedSong = song
                         if (requestedSong != null) {
                             selectedLive = null
@@ -541,8 +546,12 @@ fun VideoStage(
                     Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 }
                 TextButton(
-                    enabled = videoAllowed && canUseVideo && song != null,
+                    enabled = canUseVideo && song != null,
                     onClick = {
+                        if (!videoAllowed) {
+                            showMobileDataDialog = true
+                            return@TextButton
+                        }
                         val opening = !showLivePicker
                         showLivePicker = opening
                         if (opening && !liveLoading && liveResults.isEmpty() && song != null) {
@@ -652,6 +661,10 @@ fun VideoStage(
                 }
             })
         }
+
+    if (showMobileDataDialog) {
+        MobileDataVideoDialog(onDismiss = { showMobileDataDialog = false })
+    }
 
     if (songContent != null) {
         songContent(VideoStageContent(modeControls, artworkOverlay))
