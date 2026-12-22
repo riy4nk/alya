@@ -409,9 +409,8 @@ private class PictureBuffer(
 }
 
 /**
- * The Video design's picture, standing up: the song's video filling the top of the screen, fading
- * at its foot into [background], where the controls are. Until the video is moving — and for a
- * song without one — the artwork fills the same place.
+ * Song / Video / Live mode content for the Classic player's cover frame.
+ * Controls are placed above the cover; video content replaces only the cover artwork.
  */
 /** Content slots that let Classic place mode controls above, and the chosen video inside, its cover. */
 data class VideoStageContent(
@@ -423,7 +422,6 @@ data class VideoStageContent(
 fun VideoStage(
     song: MediaMetadata?,
     playerConnection: PlayerConnection,
-    background: Color,
     modifier: Modifier = Modifier,
     songContent: (@Composable (VideoStageContent) -> Unit)? = null,
 ) {
@@ -670,9 +668,6 @@ fun VideoStage(
         }
     }
 }
-
-/** Where, down the picture, it starts fading into the page below. */
-private const val STAGE_FADE_FROM = 0.5f
 
 /**
  * An opt-in audiovisual player. It temporarily takes playback from the service player;
