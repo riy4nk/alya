@@ -103,8 +103,9 @@ object VideoArtFinder {
         if (official != null && official.source == VideoArtSource.OFFICIAL) {
             return VideoArtResult(official)
         }
-        // Video mode never silently substitutes a lyric upload or an unrelated web result.
-        if (officialOnly) return VideoArtResult(null, listOf("no matching official music video found"))
+        // YouTube Music's video-filter rows can omit a real upload or label it oddly.
+        // Check ordinary YouTube too: pickScored only accepts a trusted artist/label channel
+        // with the matching title, and rejects covers, lyrics, live shows and unrelated uploads.
 
         val webRows = LinkedHashMap<String, WebVideoRow>()
         for (query in queries) {
