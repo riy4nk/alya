@@ -529,7 +529,9 @@ fun BottomSheetPlayer(
             ClassicPlaybackMode.MUSIC -> {
                 if (playerConnection.service.isVideoPlaybackActive.value) {
                     val videoPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    val videoDuration = playerConnection.player.duration
+                    val videoDuration =
+                        playerConnection.player.duration.takeIf { it > 0L }
+                            ?: (classicSongVideo?.durationSeconds?.toLong() ?: 0L) * 1000L
                     val songDuration = (mediaMetadata?.duration?.toLong() ?: 0L) * 1000L
                     val mappedPosition =
                         if (classicSongVideo?.synced == true || videoDuration <= 0L || songDuration <= 0L) {
@@ -547,8 +549,18 @@ fun BottomSheetPlayer(
             ClassicPlaybackMode.VIDEO -> {
                 val streamUrl = classicSongVideo?.playbackUrl
                 if (canPlayClassicVideo && !streamUrl.isNullOrBlank()) {
-                    val position = playerConnection.player.currentPosition
-                    if (playerConnection.service.playVideoForCurrentSong(streamUrl, position)) {
+                    val musicPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val musicDuration = playerConnection.player.duration
+                    val videoDuration = (classicSongVideo?.durationSeconds?.toLong() ?: 0L) * 1000L
+                    val videoPosition =
+                        if (classicSongVideo?.synced == true || musicDuration <= 0L || videoDuration <= 0L) {
+                            musicPosition
+                        } else {
+                            (musicPosition.toDouble() / musicDuration * videoDuration)
+                                .toLong()
+                                .coerceIn(0L, videoDuration)
+                        }
+                    if (playerConnection.service.playVideoForCurrentSong(streamUrl, videoPosition)) {
                         classicPlaybackMode = ClassicPlaybackMode.VIDEO
                     }
                 }
