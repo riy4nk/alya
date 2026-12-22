@@ -226,9 +226,17 @@ private object SongVideos {
                 Timber.tag("VideoArt").d("no video for ${song.id}: ${found.notes.joinToString("; ")}")
                 return null
             }
-        // The same cut as the song follows it in step; a different cut — a longer opening, a
-        // shorter edit — runs on its own.
+        // Song / Video must be the same recording. A merely similar title, lyric upload,
+        // fan edit, or differently cut video is not an acceptable match for synchronized mode.
+        if (pick.source != VideoArtSource.OFFICIAL) {
+            Timber.tag("VideoArt").d("rejecting non-official video for ${song.id}: ${pick.source}")
+            return null
+        }
         val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
+        if (!synced) {
+            Timber.tag("VideoArt").d("rejecting duration-mismatched video for ${song.id}: ${pick.length}s vs ${length}s")
+            return null
+        }
         val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight)
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
@@ -427,7 +435,7 @@ fun VideoStage(
     val activeVideoId = selectedLive?.videoId ?: video?.videoId
     val isLiveAlternative = selectedLive != null
 
-    LaunchedEffect(videoMode, activeVideoId, videoAllowed, onMobile) {
+    LaunchedEffect(videoMode, selectedLive?.videoId, videoAllowed, onMobile) {
         audioVideoUrl = null
         if (!videoAllowed) {
             // Wi-Fi → metered transitions must stop both official and Live video when the
@@ -437,26 +445,28 @@ fun VideoStage(
             resolvingAudioVideo = false
             return@LaunchedEffect
         }
-        if (!videoMode || activeVideoId.isNullOrBlank()) {
+        // Official Song / Video uses the existing song as the audio master. Only an explicitly
+        // selected Live performance gets its own muxed audiovisual stream.
+        val liveId = selectedLive?.videoId
+        if (!videoMode || liveId.isNullOrBlank()) {
             resolvingAudioVideo = false
             return@LaunchedEffect
         }
         resolvingAudioVideo = true
         val height = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT
         audioVideoUrl = try {
-            YTPlayerUtils.videoAudioStreamUrl(activeVideoId, height)
+            YTPlayerUtils.videoAudioStreamUrl(liveId, height)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Timber.tag("VideoArt").w(error, "Could not resolve A/V stream for $activeVideoId")
+            Timber.tag("VideoArt").w(error, "Could not resolve Live A/V stream for $liveId")
             null
         }
         resolvingAudioVideo = false
         if (audioVideoUrl == null) {
-            // A video-only stream is not enough: keep the working song player audible.
             videoMode = false
             selectedLive = null
-            Timber.tag("VideoArt").w("No muxed audio/video stream for $activeVideoId; staying in Song mode")
+            Timber.tag("VideoArt").w("No muxed A/V stream for Live alternative $liveId")
         }
     }
 
@@ -472,12 +482,20 @@ fun VideoStage(
             )
         }
 
-        if (videoMode && audioVideoUrl != null && activeVideoId != null) {
+        if (videoMode && !isLiveAlternative && video != null) {
+            // Keep the service song audible and let the video-only player follow its position,
+            // pause state and seeks. This is the synchronized YouTube Music-style mode.
+            VideoArt(
+                video = video!!,
+                playerConnection = playerConnection,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (videoMode && isLiveAlternative && audioVideoUrl != null && activeVideoId != null) {
             key(activeVideoId, audioVideoUrl) {
                 AudibleVideo(
                     streamUrl = audioVideoUrl!!,
                     playerConnection = playerConnection,
-                    startAtSongPosition = !isLiveAlternative,
+                    startAtSongPosition = false,
                     onFailure = {
                         videoMode = false
                         selectedLive = null
