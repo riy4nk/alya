@@ -105,6 +105,8 @@ data class SongVideo(
     val synced: Boolean,
     /** Muxed MP4 URL with this video's own audio; null when YouTube supplied only video-only formats. */
     val playbackUrl: String? = null,
+    /** Duration of the matched video, in seconds. */
+    val durationSeconds: Int = 0,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -167,7 +169,7 @@ private object SongVideos {
                     null
                 }
             val url = playbackUrl ?: YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
-            return SongVideo(song.id, url, synced = true, playbackUrl = playbackUrl)
+            return SongVideo(song.id, url, synced = true, playbackUrl = playbackUrl, durationSeconds = song.duration)
         }
 
         // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
@@ -217,7 +219,7 @@ private object SongVideos {
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
         )
-        return SongVideo(pick.videoId, url, synced = synced, playbackUrl = playbackUrl)
+        return SongVideo(pick.videoId, url, synced = synced, playbackUrl = playbackUrl, durationSeconds = pick.length)
     }
 }
 
