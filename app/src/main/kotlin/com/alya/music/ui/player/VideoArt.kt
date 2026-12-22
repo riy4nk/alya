@@ -425,6 +425,7 @@ fun VideoStage(
  * MediaSession controls, and the queue. The album artwork stays behind the surface until its
  * first frame arrives.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun MainPlayerVideoSurface(
     song: MediaMetadata?,
