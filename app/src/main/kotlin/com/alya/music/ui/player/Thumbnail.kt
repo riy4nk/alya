@@ -201,6 +201,8 @@ fun Thumbnail(
     isPlayerExpanded: () -> Boolean = { true },
     isLandscape: Boolean = false,
     isListenTogetherGuest: Boolean = false,
+    headerContent: @Composable () -> Unit = {},
+    artworkContent: (@Composable () -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -338,14 +340,18 @@ fun Thumbnail(
                         textColor = textBackgroundColor
                     )
                 }
-                
+                // Source selector belongs between Now Playing and the artwork/video area.
+                headerContent()
+
                 // Thumbnail content
                 BoxWithConstraints(
                     contentAlignment = Alignment.Center,
                     modifier = if (isLandscape) {
                         Modifier.weight(1f, false)
                     } else {
-                        Modifier.fillMaxSize()
+                        // Share the remaining height after the header and mode icons. A full-size
+                        // child here used to overflow the Column and could cover the selector.
+                        Modifier.weight(1f).fillMaxWidth()
                     }
                 ) {
                     // Calculate dimensions once per size change, considering landscape mode
@@ -363,6 +369,9 @@ fun Thumbnail(
                         derivedStateOf { swipeThumbnail && isPlayerExpanded() }
                     }
                     
+                    if (artworkContent != null) {
+                        artworkContent()
+                    } else {
                     LazyHorizontalGrid(
                         state = thumbnailLazyGridState,
                         rows = GridCells.Fixed(1),
@@ -396,6 +405,7 @@ fun Thumbnail(
                                 currentMediaThumbnail = mediaMetadata?.thumbnailUrl
                             )
                         }
+                    }
                     }
                 }
             }
