@@ -97,7 +97,37 @@ class PlayerConnection(
 
     val playbackState: MutableStateFlow<Int>
     private val playWhenReady: MutableStateFlow<Boolean>
+    private val alternateVideoIsPlaying = MutableStateFlow<Boolean?>(null)
     val isPlaying: kotlinx.coroutines.flow.StateFlow<Boolean>
+
+    // The optional audiovisual player is owned by the player screen. The service player remains
+    // the source of truth for the queue and song identity; this player temporarily owns playback.
+    @Volatile private var alternateVideoPlayer: ExoPlayer? = null
+    private var alternateVideoSavedPosition = 0L
+    private var alternateVideoResumeSong = false
+    private var alternateVideoFollowsSongPosition = true
+
+    private val alternateVideoListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            alternateVideoIsPlaying.value = alternateVideoPlayer?.isPlaying
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            alternateVideoIsPlaying.value = alternateVideoPlayer?.isPlaying
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Timber.tag(TAG).w(error, "Alternate video playback failed; restoring song playback")
+            alternateVideoPlayer?.let { detachVideoPlayer(it) }
+        }
+    }
+
+    /** Position and duration of the audible player, whether Song or Video mode is active. */
+    val activePosition: Long
+        get() = alternateVideoPlayer?.currentPosition?.coerceAtLeast(0L) ?: player.currentPosition.coerceAtLeast(0L)
+
+    val activeDuration: Long
+        get() = alternateVideoPlayer?.duration?.takeIf { it > 0L } ?: player.duration.takeIf { it > 0L } ?: 0L
 
     private val initialState: Triple<Int, Boolean, Boolean> =
         try {
@@ -123,8 +153,8 @@ class PlayerConnection(
         playbackState = MutableStateFlow(initialState.first)
         playWhenReady = MutableStateFlow(initialState.second)
         isPlaying =
-            combine(playbackState, playWhenReady) { state, ready ->
-                ready && state != STATE_ENDED
+            combine(playbackState, playWhenReady, alternateVideoIsPlaying) { state, ready, videoPlaying ->
+                videoPlaying ?: (ready && state != STATE_ENDED)
             }.stateIn(
                 scope,
                 SharingStarted.Lazily,
@@ -327,6 +357,66 @@ class PlayerConnection(
         service.toggleMute()
     }
 
+    /**
+     * Temporarily transfer audible playback to a video player without changing the service queue.
+     *
+     * When the selected video is the same cut as the song, it starts at the song position and
+     * its position is restored to the song on return. An explicitly selected Live performance
+     * starts at zero and returning to Song restores the original song position.
+     */
+    fun attachVideoPlayer(videoPlayer: ExoPlayer, startAtSongPosition: Boolean = true): Boolean {
+        if (service.castConnectionHandler?.isCasting?.value == true) return false
+        if (!allowInternalSync && shouldBlockPlaybackChanges?.invoke() == true) return false
+        val active = alternateVideoPlayer
+        if (active != null) return active === videoPlayer
+
+        return runCatching {
+            val songPlayer = player
+            alternateVideoSavedPosition = songPlayer.currentPosition.coerceAtLeast(0L)
+            alternateVideoResumeSong = songPlayer.playWhenReady && songPlayer.playbackState != STATE_ENDED
+            alternateVideoFollowsSongPosition = startAtSongPosition
+            songPlayer.pause()
+            videoPlayer.seekTo(if (startAtSongPosition) alternateVideoSavedPosition else 0L)
+            alternateVideoPlayer = videoPlayer
+            alternateVideoIsPlaying.value = videoPlayer.isPlaying
+            videoPlayer.addListener(alternateVideoListener)
+            videoPlayer.playWhenReady = alternateVideoResumeSong
+            true
+        }.onFailure {
+            Timber.tag(TAG).e(it, "Could not hand playback to alternate video")
+            alternateVideoPlayer = null
+            alternateVideoIsPlaying.value = null
+        }.getOrDefault(false)
+    }
+
+    /** Return audible playback to the queue's current song. Safe to call more than once. */
+    fun detachVideoPlayer(videoPlayer: ExoPlayer, restoreSong: Boolean = true) {
+        if (alternateVideoPlayer !== videoPlayer) return
+        runCatching {
+            videoPlayer.removeListener(alternateVideoListener)
+            alternateVideoPlayer = null
+            alternateVideoIsPlaying.value = null
+            if (restoreSong) {
+                val position = if (alternateVideoFollowsSongPosition) {
+                    videoPlayer.currentPosition.coerceAtLeast(0L)
+                } else {
+                    alternateVideoSavedPosition
+                }
+                player.seekTo(position)
+                player.playWhenReady = alternateVideoResumeSong
+            }
+        }.onFailure {
+            Timber.tag(TAG).e(it, "Could not restore song playback after video")
+            alternateVideoPlayer = null
+            alternateVideoIsPlaying.value = null
+        }
+    }
+
+    private fun stopAlternateVideoForQueueChange() {
+        alternateVideoPlayer?.let { detachVideoPlayer(it, restoreSong = false) }
+    }
+
+
     fun setMuted(muted: Boolean) {
         service.setMuted(muted)
     }
@@ -353,7 +443,7 @@ class PlayerConnection(
                     castHandler.play()
                 }
             } else {
-                player.togglePlayPause()
+                (alternateVideoPlayer ?: player).togglePlayPause()
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in togglePlayPause")
@@ -369,10 +459,11 @@ class PlayerConnection(
             if (castHandler?.isCasting?.value == true) {
                 castHandler.play()
             } else {
-                if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
-                    player.prepare()
+                val active = alternateVideoPlayer ?: player
+                if (active.playbackState == Player.STATE_IDLE || active.playbackState == Player.STATE_ENDED) {
+                    active.prepare()
                 }
-                player.playWhenReady = true
+                active.playWhenReady = true
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in play")
@@ -388,7 +479,7 @@ class PlayerConnection(
             if (castHandler?.isCasting?.value == true) {
                 castHandler.pause()
             } else {
-                player.playWhenReady = false
+                (alternateVideoPlayer ?: player).playWhenReady = false
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in pause")
@@ -404,7 +495,7 @@ class PlayerConnection(
             if (castHandler?.isCasting?.value == true) {
                 castHandler.seekTo(position)
             } else {
-                player.seekTo(position)
+                (alternateVideoPlayer ?: player).seekTo(position)
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in seekTo")
@@ -419,6 +510,7 @@ class PlayerConnection(
                 castHandler.skipToNext()
                 return
             }
+            stopAlternateVideoForQueueChange()
             player.seekToNext()
             if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                 player.prepare()
@@ -441,6 +533,7 @@ class PlayerConnection(
                 return
             }
 
+            stopAlternateVideoForQueueChange()
             // Logic to mimic standard seekToPrevious behavior but with explicit callbacks
             // If we are more than 3 seconds in, just restart the song
             if (player.currentPosition > 3000 || !player.hasPreviousMediaItem()) {
@@ -612,6 +705,9 @@ class PlayerConnection(
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        // A queue transition supersedes the temporary video source; never let it overlap
+        // the next song.
+        stopAlternateVideoForQueueChange()
         mediaMetadata.value = mediaItem?.metadata
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
