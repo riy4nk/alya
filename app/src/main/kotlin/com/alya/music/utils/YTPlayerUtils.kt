@@ -497,6 +497,48 @@ object YTPlayerUtils {
      * Kept to [maxHeight] lines, since it plays muted in the background: sharp enough for a
      * phone screen, without the data of a full-size stream.
      */
+    /**
+     * Resolves a progressive MP4 carrying both picture and sound for the experimental
+     * Song / Video player. Unlike [videoStreamUrl], this deliberately reads the
+     * progressive `formats` list: adaptive video formats are picture-only and must
+     * never be presented as a complete video playback source.
+     *
+     * The caller must still hand off playback so the normal song player is paused
+     * while this source is audible. This method only resolves a candidate URL.
+     */
+    suspend fun videoAudioStreamUrl(
+        videoId: String,
+        maxHeight: Int = 480,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
+                val response =
+                    YouTube.player(videoId, null, client, null, null)
+                        .onFailure { Timber.tag(logTag).d("video A/V: ${client.clientName} refused: ${it.message}") }
+                        .getOrNull()
+                        ?: continue
+                if (response.playabilityStatus.status != "OK") continue
+
+                // Progressive MP4 must contain both H.264 video and AAC audio. A video-only
+                // adaptive format is intentionally not an acceptable fallback here.
+                val format =
+                    response.streamingData
+                        ?.formats
+                        ?.filter { format ->
+                            format.mimeType.startsWith("video/mp4") &&
+                                "avc1" in format.mimeType &&
+                                "mp4a" in format.mimeType &&
+                                (format.height ?: 0) in 1..maxHeight &&
+                                !format.url.isNullOrBlank()
+                        }?.maxByOrNull { it.height ?: 0 }
+                        ?: continue
+                val url = format.url?.takeIf { it.isNotBlank() } ?: continue
+                Timber.tag(logTag).d("video A/V: ${format.height}p muxed MP4 from ${client.clientName}")
+                return@withContext url
+            }
+            null
+        }
+
     suspend fun videoStreamUrl(
         videoId: String,
         maxHeight: Int = 720,
