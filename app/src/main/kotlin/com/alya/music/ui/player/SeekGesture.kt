@@ -68,17 +68,16 @@ class PlayerSeeker internal constructor(
         steps = if (progressive && now - lastSeekAt < 1000) steps + 1 else 1
         lastSeekAt = now
 
-        val player = playerConnection.player
         val jumpMs = stepSeconds * 1000L * steps
-        val position = player.currentPosition
-        val duration = player.duration
+        val position = playerConnection.activePosition
+        val duration = playerConnection.activeDuration
         val target =
             if (forward) {
                 if (duration > 0) (position + jumpMs).coerceAtMost(duration) else position + jumpMs
             } else {
                 (position - jumpMs).coerceAtLeast(0)
             }
-        player.seekTo(target)
+        playerConnection.seekTo(target)
 
         message = (if (forward) "+" else "-") + stepSeconds * steps
         messageId++
