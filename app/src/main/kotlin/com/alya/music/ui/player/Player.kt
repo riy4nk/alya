@@ -501,11 +501,11 @@ fun BottomSheetPlayer(
     // Seed from the player's current values so re-entering composition on resume shows the real
     // time immediately instead of flashing 0:00 until the first poll fires. runCatching guards the
     // player-not-ready race; the poll loop corrects duration if it isn't known yet.
-    val positionState = remember { mutableLongStateOf(runCatching { playerConnection.player.currentPosition }.getOrDefault(0L)) }
+    val positionState = remember { mutableLongStateOf(runCatching { playerConnection.activePosition }.getOrDefault(0L)) }
     val durationState = remember {
         mutableLongStateOf(
             (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
-                ?: runCatching { playerConnection.player.duration }.getOrDefault(0L).coerceAtLeast(0L),
+                ?: runCatching { playerConnection.activeDuration }.getOrDefault(0L).coerceAtLeast(0L),
         )
     }
 
@@ -742,7 +742,7 @@ fun BottomSheetPlayer(
             while (isActive) {
                 sleepTimerTimeLeft =
                     if (playerConnection.service.sleepTimer?.pauseWhenSongEnd == true) {
-                        playerConnection.player.duration - playerConnection.player.currentPosition
+                        playerConnection.activeDuration - playerConnection.activePosition
                     } else {
                         (playerConnection.service.sleepTimer?.triggerTime ?: 0L) - System.currentTimeMillis()
                     }
@@ -807,7 +807,7 @@ fun BottomSheetPlayer(
         if (!isCasting && isPlaying) {
             // Restarted on opening and closing the player, so the seek bar is right at once
             // rather than after the rest of a half-second wait.
-            if (sliderPosition == null) position = playerConnection.player.currentPosition
+            if (sliderPosition == null) position = playerConnection.activePosition
             while (isActive) {
                 // A tenth of a second while the player is open, for the seek bar and the lyrics.
                 // Folded into the mini player, half a second: its ring moves less than a pixel a
@@ -815,9 +815,9 @@ fun BottomSheetPlayer(
                 // second that was most of what keeping Alya open while it played cost.
                 delay(if (collapsed) 500 else 100)
                 if (sliderPosition == null) { // Only update if user isn't dragging
-                    position = playerConnection.player.currentPosition
+                    position = playerConnection.activePosition
                     // Don't clobber a valid (metadata-derived) duration with 0/UNSET mid-resolve.
-                    playerConnection.player.duration.takeIf { it > 0 }?.let { duration = it }
+                    playerConnection.activeDuration.takeIf { it > 0 }?.let { duration = it }
                 }
             }
         }
@@ -826,12 +826,12 @@ fun BottomSheetPlayer(
     // Also update position when playback state changes (e.g., song change, seek)
     LaunchedEffect(playbackState, mediaMetadata?.id) {
         if (!isCasting) {
-            position = playerConnection.player.currentPosition
+            position = playerConnection.activePosition
             // Prefer the song's known duration (from metadata, available instantly from the restored
             // queue) so the slider range is right even when restored paused / before the stream
             // resolves; fall back to the player's duration once it is known.
             duration = (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
-                ?: playerConnection.player.duration
+                ?: playerConnection.activeDuration
         }
     }
 
@@ -1021,7 +1021,7 @@ fun BottomSheetPlayer(
                                     castHandler?.seekTo(it)
                                     lastManualSeekTime = System.currentTimeMillis()
                                 } else {
-                                    playerConnection.player.seekTo(it)
+                                    playerConnection.seekTo(it)
                                 }
                                 position = it
                                 sliderPosition = null
@@ -1048,7 +1048,7 @@ fun BottomSheetPlayer(
                                         castHandler?.seekTo(it)
                                         lastManualSeekTime = System.currentTimeMillis()
                                     } else {
-                                        playerConnection.player.seekTo(it)
+                                        playerConnection.seekTo(it)
                                     }
                                     position = it
                                 }
@@ -1071,7 +1071,7 @@ fun BottomSheetPlayer(
                                         castHandler?.seekTo(it)
                                         lastManualSeekTime = System.currentTimeMillis()
                                     } else {
-                                        playerConnection.player.seekTo(it)
+                                        playerConnection.seekTo(it)
                                     }
                                     position = it
                                 }
@@ -1100,7 +1100,7 @@ fun BottomSheetPlayer(
                                         castHandler?.seekTo(it)
                                         lastManualSeekTime = System.currentTimeMillis()
                                     } else {
-                                        playerConnection.player.seekTo(it)
+                                        playerConnection.seekTo(it)
                                     }
                                     position = it
                                 }
@@ -1143,7 +1143,7 @@ fun BottomSheetPlayer(
                     castHandler?.seekTo(to)
                     lastManualSeekTime = System.currentTimeMillis()
                 } else {
-                    playerConnection.player.seekTo(to)
+                    playerConnection.seekTo(to)
                 }
                 position = to
             }
@@ -2123,7 +2123,7 @@ fun BottomSheetPlayer(
                         isLive = isLive,
                         accent = MaterialTheme.colorScheme.primary,
                         onSeek = { pos ->
-                            playerConnection.player.seekTo(pos)
+                            playerConnection.seekTo(pos)
                             position = pos
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
@@ -2194,7 +2194,7 @@ fun BottomSheetPlayer(
                         buttonFgColor = iconButtonColor,
                         bottomReserve = ringBottomOverlayHeight,
                         onSeek = { pos ->
-                            playerConnection.player.seekTo(pos)
+                            playerConnection.seekTo(pos)
                             position = pos
                         },
                         onTogglePlay = { playerConnection.togglePlayPause() },
@@ -2680,7 +2680,7 @@ private fun FetchMissingLyrics(
                 if (mediaMetadata.duration > 0) {
                     mediaMetadata.duration
                 } else {
-                    val playerMs = playerConnection.player.duration
+                    val playerMs = playerConnection.activeDuration
                     if (playerMs != C.TIME_UNSET && playerMs > 0) (playerMs / 1000).toInt() else -1
                 }
             if (resolvedDuration <= 0) return@LaunchedEffect
@@ -2995,7 +2995,7 @@ private fun BoxScope.LandscapePlayer(
                                             onSeek = { f ->
                                                 if (duration > 0 && !isLive) {
                                                     val to = (f * duration).toLong()
-                                                    playerConnection.player.seekTo(to)
+                                                    playerConnection.seekTo(to)
                                                     onPosition(to)
                                                 }
                                             },
