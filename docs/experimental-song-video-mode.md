@@ -14,15 +14,15 @@
 ## Implemented on this branch
 
 1. A/V stream resolver accepts only progressive MP4 formats containing both H.264 video and AAC audio. Ciphered progressive URLs get a best-effort NewPipe extraction fallback; video-only adaptive streams are rejected.
-2. The selector is visible in the default Classic player as well as the dedicated Video layout. Classic keeps Alya's thumbnail carousel as the Song-mode content; selecting Video uses that same player area for the audiovisual stream. The Live picker remains in the same player area.
+2. The selector is visible in the default Classic player as well as the dedicated Video layout. Classic keeps Alya's existing thumbnail carousel as Song-mode content; selecting Video replaces that artwork area with the matched official music video. The existing song player remains the audio master; the muted video-only player follows its position, pause/play state and seeks continuously. The Live picker remains a separate opt-in alternative.
 3. Video discovery is lazy: Alya searches for the official video only after Video is tapped. Song mode does not play a silent video preview or resolve a video stream in the background.
-3. The A/V player is separate from the service queue player. PlayerConnection pauses the song player before handing playback to A/V, routes in-app play/pause and seek to the active source, stops the video before queue transitions, and restores the song on return or failure.
+3. Official Song / Video mode uses the existing synchronized VideoArt player: the original song audio continues, the video is muted and follows song position, pause/play and seeks with periodic drift correction. Only official YouTube Music music-video candidates whose duration matches the song within 3 seconds are accepted; lyric uploads, scored third-party matches and differently cut videos are rejected rather than shown out of sync.
 4. Live-performance discovery remains separate from canonical video discovery and requires title, live-word, and credited-artist matching. Live choices are only loaded after the listener opens the Live picker.
 5. Live playback does not create queue entries and returns to the original song position when closed.
 
 ## Known limitations before merge
 
-- The alternate video player is not yet bridged to Android's MediaSession/notification, headset buttons, Bluetooth controls, or Cast. Cast is rejected safely and remains on the song player.
+- The Live alternative player is not yet bridged to Android's MediaSession/notification, headset buttons, Bluetooth controls, or Cast. Cast remains on the normal song player.
 - Sleep-timer and Listen Together interactions need device validation; guest playback changes are rejected by the player handoff.
 - YouTube client availability, muxed progressive stream coverage, token/cipher behavior, and actual playback cannot be proven by compilation alone.
 - Video mode is limited to muxed MP4 with a maximum requested height of 360p on mobile data and 480p on Wi-Fi. Unsupported videos fall back to Song mode.
