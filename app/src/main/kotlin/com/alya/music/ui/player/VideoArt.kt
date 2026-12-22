@@ -118,6 +118,9 @@ private object SongVideos {
     /** Stream links stop working after a few hours, so an answer is trusted for less than that. */
     private const val KEEP_MS = 3 * 60 * 60 * 1000L
 
+    /** Muxed playback links are used directly by the main player, so expire them from memory sooner. */
+    private const val KEEP_AV_MS = 30 * 60 * 1000L
+
     /** "No video" may only mean the connection dropped, so that is asked again soon. */
     private const val KEEP_NONE_MS = 2 * 60 * 1000L
 
@@ -142,7 +145,13 @@ private object SongVideos {
         val key = "${song.id}@$maxHeight@${if (requireAudioVideo) "av" else "visual"}"
         known.get(key)?.let { found ->
             val age = SystemClock.elapsedRealtime() - found.at
-            if (age < if (found.video == null) KEEP_NONE_MS else KEEP_MS) return found.video
+            val keepMs =
+                when {
+                    found.video == null -> KEEP_NONE_MS
+                    requireAudioVideo -> KEEP_AV_MS
+                    else -> KEEP_MS
+                }
+            if (age < keepMs) return found.video
         }
         val lookup =
             synchronized(pending) {
