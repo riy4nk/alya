@@ -354,6 +354,8 @@ class MusicService :
     private var isPausedByVolumeMute = false
 
     private var crossfadeEnabled = false
+    private val videoModeAllowedState = MutableStateFlow(true)
+    val isVideoModeAllowed = videoModeAllowedState.asStateFlow()
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossfadeTriggerJob: Job? = null
@@ -1674,6 +1676,7 @@ class MusicService :
         }.distinctUntilChanged()
             .collect(scope) { (enabled, duration, gapless) ->
                 crossfadeEnabled = enabled
+                videoModeAllowedState.value = !crossfadeEnabled && !isCrossfading
                 crossfadeDuration = duration * 1000f // Convert to ms
                 crossfadeGapless = gapless
             }
@@ -7090,7 +7093,20 @@ class MusicService :
     }
 
     private fun performCrossfadeSwap() {
+        if (videoPlaybackRestore != null) {
+            val videoPosition = player.currentPosition.coerceAtLeast(0L)
+            val videoDuration = player.duration
+            val songDuration = (player.currentMetadata?.duration?.toLong() ?: 0L) * 1000L
+            val mappedPosition =
+                if (videoDuration > 0L && songDuration > 0L) {
+                    (videoPosition.toDouble() / videoDuration * songDuration).toLong().coerceIn(0L, songDuration)
+                } else {
+                    videoPosition
+                }
+            restoreVideoPlayback(positionMs = mappedPosition)
+        }
         isCrossfading = true
+        videoModeAllowedState.value = false
         val nextPlayer = secondaryPlayer ?: return
         val currentPlayer = player
 
@@ -7194,6 +7210,7 @@ class MusicService :
         fadingPlayer?.release()
         fadingPlayer = null
         isCrossfading = false
+        videoModeAllowedState.value = !crossfadeEnabled
         applyEffectiveVolume()
         sleepTimer?.notifySongTransition()
 
