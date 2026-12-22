@@ -946,16 +946,11 @@ object YTPlayerUtils {
             if (streamPlayerResponse?.playabilityStatus?.status == "OK") {
                 Timber.tag(logTag).d("Player response status OK for client: ${if (clientIndex == -1) MAIN_CLIENT.clientName else STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
 
-                // Skip NewPipe for age-restricted content (NewPipe doesn't use our auth)
+                // Keep the authenticated InnerTube response as the primary source.
+                // NewPipe StreamInfo is used lazily by findUrlOrNull only when this response
+                // cannot provide a usable stream URL; avoid a second full extraction on every song.
                 val progressiveClient = clientIndex >= 0 && STREAM_FALLBACK_CLIENTS[clientIndex].progressiveOnly
-                val responseToUse = if (wasOriginallyAgeRestricted || progressiveClient) {
-                    Timber.tag(logTag).d("Skipping NewPipe for age-restricted content")
-                    streamPlayerResponse
-                } else {
-                    // Try to get streams using newPipePlayer method
-                    val newPipeResponse = YouTube.newPipePlayer(videoId, streamPlayerResponse)
-                    newPipeResponse ?: streamPlayerResponse
-                }
+                val responseToUse = streamPlayerResponse
 
                 if (audioConfig == null) {
                     audioConfig = responseToUse.playerConfig?.audioConfig
