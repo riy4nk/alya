@@ -403,6 +403,8 @@ fun VideoStage(
 ) {
     val video = rememberSongVideo(song)
     val onMobile = rememberOnMobileData()
+    val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
+    val videoAllowed = !onMobile || videoOnMobile
     var videoMode by remember(song?.id) { mutableStateOf(false) }
     var selectedLive by remember(song?.id) { mutableStateOf<LivePerformanceVideo?>(null) }
     var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
@@ -499,7 +501,7 @@ fun VideoStage(
                 Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
             }
             TextButton(
-                enabled = video != null,
+                enabled = videoAllowed && song != null,
                 onClick = {
                     showLivePicker = !showLivePicker
                     if (!showLivePicker && !liveLoading && liveResults.isEmpty() && song != null) {
