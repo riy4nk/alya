@@ -193,6 +193,7 @@ private object SongVideos {
             // Keep the video candidate even when the muted-preview URL cannot be resolved.
             // The explicit A/V mode has its own muxed-stream resolver and may still work.
             val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight)
+            if (url.isNullOrBlank()) return null
             return SongVideo(song.id, url, synced = true)
         }
 
@@ -238,6 +239,10 @@ private object SongVideos {
             return null
         }
         val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight)
+        if (url.isNullOrBlank()) {
+            Timber.tag("VideoArt").w("No video-only stream for matched official video ${pick.videoId}")
+            return null
+        }
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
