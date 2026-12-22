@@ -771,25 +771,22 @@ private fun AudibleVideo(
         modifier = modifier.clipToBounds().background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
+        // TextureView initially reports no dimensions until its first video frame. Do not
+        // stretch that loading frame into the square cover: use a widescreen fit until the real
+        // dimensions arrive, then preserve the stream's exact aspect ratio.
         val size = videoSize
-        val drawModifier = if (size == null) {
-            Modifier.fillMaxSize()
+        val aspect = size?.let { it.width * it.pixelWidthHeightRatio / it.height } ?: (16f / 9f)
+        val containerAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+        val width: Float
+        val height: Float
+        if (aspect >= containerAspect) {
+            width = maxWidth.value
+            height = width / aspect
         } else {
-            // Fit the whole video into the normal cover area. In fullscreen the available area
-            // grows, while the video's original aspect ratio remains intact instead of cropping it.
-            val aspect = size.width * size.pixelWidthHeightRatio / size.height
-            val containerAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
-            val width: Float
-            val height: Float
-            if (aspect >= containerAspect) {
-                width = maxWidth.value
-                height = width / aspect
-            } else {
-                height = maxHeight.value
-                width = height * aspect
-            }
-            Modifier.requiredSize(width.dp, height.dp)
+            height = maxHeight.value
+            width = height * aspect
         }
+        val drawModifier = Modifier.requiredSize(width.dp, height.dp)
         AndroidView(
             factory = { TextureView(it).also(player::setVideoTextureView) },
             modifier = drawModifier,
