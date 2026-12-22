@@ -171,6 +171,24 @@ class VideoArtFinderTest {
     }
 
     @Test
+    fun liveAlternativesMatchAnyCreditedArtistAndRejectFalseLiveSubstrings() = runBlocking {
+        val song = VideoArtSong("Chaleya", listOf("Arijit Singh", "Shilpa Rao"), 201)
+        val rows = listOf(
+            WebVideoRow("falseolive01", "Chaleya - Olive Branch Session", "Shilpa Rao",
+                artistBadge = true, verified = true, views = 1000, length = 201),
+            WebVideoRow("wrongartist01", "Chaleya Live", "Random Channel",
+                artistBadge = false, verified = true, views = 1000, length = 201),
+            WebVideoRow("shilpalive01", "Chaleya Live Performance", "Shilpa Rao",
+                artistBadge = true, verified = true, views = 1000, length = 201),
+        )
+
+        val picks = VideoArtFinder.findLive(song, { rows })
+
+        assertEquals(listOf("shilpalive01"), picks.map { it.videoId })
+        assertEquals(VideoArtSource.SCORED, picks.single().source)
+    }
+
+    @Test
     fun nothingFoundShowsTheCover() {
         val song = VideoArtSong("Weightless Part 1", listOf("Marconi Union"), 487)
         val result = runBlocking { VideoArtFinder.find(song, { emptyList() }, { emptyList() }) }
