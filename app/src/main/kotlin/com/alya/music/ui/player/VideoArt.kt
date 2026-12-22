@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -405,6 +406,9 @@ fun VideoStage(
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val videoAllowed = !onMobile || videoOnMobile
+    val castFlow = playerConnection.service.castConnectionHandler?.isCasting
+    val isCasting by castFlow?.collectAsState() ?: remember { mutableStateOf(false) }
+    val canUseVideo = !isCasting && playerConnection.shouldBlockPlaybackChanges?.invoke() != true
     var videoMode by remember(song?.id) { mutableStateOf(false) }
     var selectedLive by remember(song?.id) { mutableStateOf<LivePerformanceVideo?>(null) }
     var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
@@ -491,7 +495,7 @@ fun VideoStage(
                 Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else Color.White)
             }
             TextButton(
-                enabled = video != null,
+                enabled = video != null && videoAllowed && canUseVideo,
                 onClick = {
                     selectedLive = null
                     videoMode = true
@@ -501,7 +505,7 @@ fun VideoStage(
                 Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
             }
             TextButton(
-                enabled = videoAllowed && song != null,
+                enabled = videoAllowed && canUseVideo && song != null,
                 onClick = {
                     showLivePicker = !showLivePicker
                     if (!showLivePicker && !liveLoading && liveResults.isEmpty() && song != null) {
@@ -581,6 +585,8 @@ private fun AudibleVideo(
         val http = OkHttpClient.Builder().proxy(YouTube.proxy).build()
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
                 volume = 1f
