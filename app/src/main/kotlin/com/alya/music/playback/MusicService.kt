@@ -7093,6 +7093,7 @@ class MusicService :
     }
 
     private fun performCrossfadeSwap() {
+        val nextPlayer = secondaryPlayer ?: return
         if (videoPlaybackRestore != null) {
             val videoPosition = player.currentPosition.coerceAtLeast(0L)
             val videoDuration = player.duration
@@ -7107,7 +7108,6 @@ class MusicService :
         }
         isCrossfading = true
         videoModeAllowedState.value = false
-        val nextPlayer = secondaryPlayer ?: return
         val currentPlayer = player
 
         fadingPlayer = currentPlayer
