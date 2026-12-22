@@ -1,33 +1,40 @@
 # Experimental Song / Video mode
 
-> Status: experiment specification. This change does not enable video playback or add player controls yet.
+> Status: integrated player experiment. Keep this PR in Draft until CI and real-device checks pass.
 
 ## Product behavior
 
-- Keep one catalog song as one queue item. Video candidates must never be inserted as duplicate tracks.
-- Offer **Song** and **Video** choices from the currently opened player.
-- Keep the current playback position when switching modes and restore the song stream at that position when switching back.
-- Treat live performances as optional alternatives, never as the canonical recording for a song.
-- Do not autoplay video. Respect the existing mobile-data preference and remain in Song mode when no suitable video is available.
+- One catalog song remains one item in search, library, and queue. A video is a playback mode, not a second track.
+- The player offers **Lagu**, **Video**, and an explicitly chosen **Live** alternative.
+- The official video starts from the current song position. Returning to Lagu restores the service song at the video position.
+- A Live alternative is a separate performance: it starts at the beginning and returning to Lagu restores the original song position.
+- Video is opt-in; it does not autoplay. Mobile-data playback continues to honor Alya's existing video-on-mobile preference.
+- If resolution or playback fails, Alya returns to the working song player.
 
-## Current implementation constraints
+## Implemented on this branch
 
-Alya already has a visual video-art path in `ui/player/VideoArt.kt`. It uses a separate player muted while the main music player supplies audio. The current `YTPlayerUtils.videoStreamUrl()` resolves a video-only stream. Therefore, exposing a Song/Video toggle without changing the stream and player coordination would either produce silent video or overlapping audio.
+1. A/V stream resolver accepts only progressive MP4 formats containing both H.264 video and AAC audio. Ciphered progressive URLs get a best-effort NewPipe extraction fallback; video-only adaptive streams are rejected.
+2. The Video player has a player-level Lagu / Video / Live selector in portrait and landscape layouts.
+3. The A/V player is separate from the service queue player. PlayerConnection pauses the song player before handing playback to A/V, routes in-app play/pause and seek to the active source, stops the video before queue transitions, and restores the song on return or failure.
+4. Live-performance discovery remains separate from canonical video discovery and requires title, live-word, and credited-artist matching. Live choices are only loaded after the listener opens the Live picker.
+5. Live playback does not create queue entries and returns to the original song position when closed.
 
-## Required implementation before this experiment can be considered playable
+## Known limitations before merge
 
-1. Resolve a compatible audio+video stream (or a coordinated pair) and verify supported formats.
-2. Keep the queue item and media identity unchanged while switching the active presentation.
-3. Pause the inactive player and transfer the playback position and play/pause state in both directions.
-4. Add a player-level selector for Song, official Video, and optional Live alternatives.
-5. Verify fallback behavior, metered-network behavior, unsupported videos, and lifecycle cleanup.
+- The alternate video player is not yet bridged to Android's MediaSession/notification, headset buttons, Bluetooth controls, or Cast. Cast is rejected safely and remains on the song player.
+- Sleep-timer and Listen Together interactions need device validation; guest playback changes are rejected by the player handoff.
+- YouTube client availability, muxed progressive stream coverage, token/cipher behavior, and actual playback cannot be proven by compilation alone.
+- Video mode is limited to muxed MP4 with a maximum requested height of 360p on mobile data and 480p on Wi-Fi. Unsupported videos fall back to Song mode.
+- Real-device testing is still required for position continuity, lifecycle/rotation, buffering, data usage, playback errors, and queue transitions.
 
 ## Acceptance checks
 
 - A song appears once in search results, library, and queue.
-- Switching Song → Video → Song does not add queue entries or restart at zero.
-- Only one audible stream is active at a time.
-- Live results are clearly identified and are never silently substituted for the official recording.
-- If video resolution or playback fails, Song playback remains usable.
+- Lagu → Video → Lagu does not add queue entries.
+- Only one audible player is active at a time.
+- In-app play/pause and seek control whichever source is active.
+- Returning from a Live alternative resumes the original song at its saved position.
+- Video never starts without an explicit user action.
+- Any stream or playback failure leaves ordinary song playback usable.
 
-This document is intentionally conservative: it records the experiment boundary so a UI-only toggle is not mistaken for real YouTube Music-style audiovisual playback.
+This experiment is intentionally separate from main. Do not merge until the remaining limitations are resolved or explicitly accepted and real-device checks pass.
