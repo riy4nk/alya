@@ -77,10 +77,13 @@ object VideoArtFinder {
         webSearch: suspend (String) -> List<WebVideoRow>,
         musicCandidates: Int = MUSIC_CANDIDATES,
         webCandidates: Int = WEB_CANDIDATES,
+        officialOnly: Boolean = false,
     ): VideoArtResult {
         val main = song.artists.firstOrNull().orEmpty()
         val official = pickOfficial(song, musicSearch("${song.title} $main".trim()).take(musicCandidates))
         if (official != null && official.source == VideoArtSource.OFFICIAL) return VideoArtResult(official)
+        // Playback mode requires the artist's official music video; never substitute a scored upload or lyric video.
+        if (officialOnly) return VideoArtResult(null, listOf("no official music video found"))
         val scored = pickScored(song, webSearch("${coreTitle(song.title)} $main".trim()).take(webCandidates))
         if (scored.pick != null) return scored
         if (official != null) return VideoArtResult(official)
