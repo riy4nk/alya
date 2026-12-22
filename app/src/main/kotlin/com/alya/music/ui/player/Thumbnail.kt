@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +86,7 @@ import com.alya.music.listentogether.RoomRole
 import com.alya.music.utils.rememberEnumPreference
 import com.alya.music.utils.rememberPreference
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 /**
  * Pre-calculated thumbnail dimensions to avoid repeated calculations during recomposition.
@@ -386,6 +388,29 @@ fun Thumbnail(
                                         layoutDirection == LayoutDirection.Rtl,
                                         enabled = !isListenTogetherGuest,
                                     )
+                                    // Keep the same left/right track navigation while video
+                                    // replaces the artwork. The overlay must not disable the
+                                    // thumbnail carousel's primary gesture.
+                                    .pointerInput(mediaMetadata?.id, swipeThumbnail, canSkipNext, canSkipPrevious) {
+                                        var dragDistance = 0f
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                dragDistance += dragAmount
+                                                change.consume()
+                                            },
+                                            onDragEnd = {
+                                                if (swipeThumbnail && abs(dragDistance) > 56f) {
+                                                    if (dragDistance < 0f && canSkipNext) {
+                                                        playerConnection.player.seekToNext()
+                                                    } else if (dragDistance > 0f && canSkipPrevious) {
+                                                        playerConnection.player.seekToPreviousMediaItem()
+                                                    }
+                                                }
+                                                dragDistance = 0f
+                                            },
+                                            onDragCancel = { dragDistance = 0f },
+                                        )
+                                    }
                             },
                         ) {
                             artworkOverlay()
