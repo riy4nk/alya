@@ -5933,6 +5933,13 @@ class MusicService :
         // and its segments carry full addresses) and nothing worth keeping, since every second of
         // it is gone as soon as it has played.
         val broadcasts = HlsMediaSource.Factory(createNetworkDataSource())
+        // A counterpart URL is short-lived and is not the song's audio cache entry. Give it a
+        // direct network source so it can never fill or poison the persistent song cache.
+        val counterpartVideos =
+            DefaultMediaSourceFactory(
+                createNetworkDataSource(),
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
+            )
 
         // A song on the phone is read straight off the phone. It used to go the streams' way,
         // through both caches — copying the file into the player's cache as it played — and past
@@ -5964,6 +5971,7 @@ class MusicService :
             override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory {
                 files.setDrmSessionManagerProvider(provider)
                 broadcasts.setDrmSessionManagerProvider(provider)
+                counterpartVideos.setDrmSessionManagerProvider(provider)
                 onPhone.setDrmSessionManagerProvider(provider)
                 return this
             }
@@ -5971,12 +5979,15 @@ class MusicService :
             override fun setLoadErrorHandlingPolicy(policy: LoadErrorHandlingPolicy): MediaSource.Factory {
                 files.setLoadErrorHandlingPolicy(policy)
                 broadcasts.setLoadErrorHandlingPolicy(policy)
+                counterpartVideos.setLoadErrorHandlingPolicy(policy)
                 onPhone.setLoadErrorHandlingPolicy(policy)
                 return this
             }
 
             override fun createMediaSource(mediaItem: MediaItem): MediaSource =
                 when {
+                    videoPlaybackRestore?.videoUri == mediaItem.localConfiguration?.uri?.toString() ->
+                        counterpartVideos.createMediaSource(mediaItem)
                     mediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8 ->
                         broadcasts.createMediaSource(mediaItem)
                     LocalMusic.isLocal(mediaItem.mediaId) -> onPhone.createMediaSource(mediaItem)
