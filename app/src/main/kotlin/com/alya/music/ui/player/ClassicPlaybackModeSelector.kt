@@ -100,7 +100,17 @@ private fun ModeItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = Modifier.width(58.dp),
+        modifier =
+            Modifier
+                .width(64.dp)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = enabled,
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onClick,
+                )
+                .padding(vertical = 4.dp),
     ) {
         androidx.compose.foundation.layout.Box(
             contentAlignment = Alignment.Center,
@@ -108,13 +118,7 @@ private fun ModeItem(
                 Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(background)
-                    .clickable(
-                        enabled = enabled,
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        onClick = onClick,
-                    ),
+                    .background(background),
         ) {
             Icon(
                 painter = painterResource(icon),
