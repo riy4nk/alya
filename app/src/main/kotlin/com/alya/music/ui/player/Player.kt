@@ -492,11 +492,13 @@ fun BottomSheetPlayer(
             null
         }
     val isVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
+    val canUseVideoPlayback by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom =
         listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
     val canPlayClassicVideo =
         !isLive &&
             mediaMetadata?.isEpisode != true &&
+            canUseVideoPlayback &&
             !isCasting &&
             !isListenTogetherGuest &&
             !isInListenTogetherRoom &&
@@ -507,17 +509,19 @@ fun BottomSheetPlayer(
     }
 
     // If the service rejects or loses the video stream it restores the original music item.
-    LaunchedEffect(isVideoPlaybackActive, mediaMetadata?.id) {
+    LaunchedEffect(isVideoPlaybackActive, mediaMetadata?.id, canUseVideoPlayback, playerDesign, isCasting, isInListenTogetherRoom) {
         if (classicPlaybackMode == ClassicPlaybackMode.VIDEO && !isVideoPlaybackActive) {
             classicPlaybackMode = ClassicPlaybackMode.MUSIC
-            Toast.makeText(context, "Video unavailable. Returned to Music.", Toast.LENGTH_SHORT).show()
+            if (canUseVideoPlayback && playerDesign == PlayerDesign.CLASSIC && !isCasting && !isInListenTogetherRoom) {
+                Toast.makeText(context, "Video unavailable. Returned to Music.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     // A temporary video URL is meaningful only in Classic's local playback mode. Never carry it
     // into another player layout, casting, or a Listen Together session.
-    LaunchedEffect(playerDesign, isCasting, isInListenTogetherRoom, mediaMetadata?.id) {
-        if ((playerDesign != PlayerDesign.CLASSIC || isCasting || isInListenTogetherRoom) &&
+    LaunchedEffect(playerDesign, isCasting, isInListenTogetherRoom, canUseVideoPlayback, mediaMetadata?.id) {
+        if ((playerDesign != PlayerDesign.CLASSIC || isCasting || isInListenTogetherRoom || !canUseVideoPlayback) &&
             playerConnection.service.isVideoPlaybackActive.value
         ) {
             playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
