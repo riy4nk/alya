@@ -183,7 +183,7 @@ private object SongVideos {
                 }
             },
         )
-        return picks.map { LivePerformanceVideo(it.videoId, it.title, it.channel, it.length) }
+        return picks.map { LivePerformanceVideo(it.videoId, it.title, it.channel.orEmpty(), it.length) }
     }
 
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
