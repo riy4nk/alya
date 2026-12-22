@@ -381,6 +381,7 @@ class InnerTube {
         index: Int?,
         params: String?,
         continuation: String? = null,
+        includeCounterpart: Boolean = false,
     ) = withRetry {
         httpClient.post("next") {
             ytClient(client, setLogin = true)
@@ -392,7 +393,22 @@ class InnerTube {
                     playlistSetVideoId = playlistSetVideoId,
                     index = index,
                     params = params,
-                    continuation = continuation
+                    continuation = continuation,
+                    enablePersistentPlaylistPanel = if (includeCounterpart) true else null,
+                    isAudioOnly = if (includeCounterpart) true else null,
+                    tunerSettingValue = if (includeCounterpart) "AUTOMIX_SETTING_NORMAL" else null,
+                    watchEndpointMusicSupportedConfigs =
+                        if (includeCounterpart) {
+                            WatchEndpoint.WatchEndpointMusicSupportedConfigs(
+                                WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig(
+                                    musicVideoType =
+                                        WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.MUSIC_VIDEO_TYPE_ATV,
+                                    hasPersistentPlaylistPanel = true,
+                                ),
+                            )
+                        } else {
+                            null
+                        },
                 )
             )
         }
