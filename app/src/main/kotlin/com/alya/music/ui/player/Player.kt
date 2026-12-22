@@ -2465,7 +2465,6 @@ fun BottomSheetPlayer(
                                     VideoStage(
                                         song = mediaMetadata,
                                         playerConnection = playerConnection,
-                                        background = MaterialTheme.colorScheme.surface,
                                         modifier = Modifier.fillMaxSize(),
                                         songContent = { stageContent ->
                                             Thumbnail(
@@ -3134,7 +3133,6 @@ private fun BoxScope.LandscapePlayer(
                                     VideoStage(
                                         song = mediaMetadata,
                                         playerConnection = playerConnection,
-                                        background = MaterialTheme.colorScheme.surface,
                                         modifier = Modifier.fillMaxSize().animateContentSize(),
                                         songContent = { stageContent ->
                                             Thumbnail(
