@@ -138,9 +138,6 @@ private object SongVideos {
     /** "No video" may only mean the connection dropped, so that is asked again soon. */
     private const val KEEP_NONE_MS = 2 * 60 * 1000L
 
-    /** How far apart a song and its video may be in length and still be the same cut. */
-    private const val SAME_CUT_SECONDS = 3
-
     /** How many YouTube Music results are looked through for the song's own music video. */
     private const val CANDIDATES = VideoArtFinder.MUSIC_CANDIDATES
 
@@ -268,17 +265,16 @@ private object SongVideos {
                 Timber.tag("VideoArt").d("no video for ${song.id}: ${found.notes.joinToString("; ")}")
                 return null
             }
-        // Song / Video must be the same recording. A merely similar title, lyric upload,
-        // fan edit, or differently cut video is not an acceptable match for synchronized mode.
+        // YouTube Music treats a song recording and its official music video as separate
+        // sources. Their runtimes commonly differ because the video has an intro, outro,
+        // transitions, or a different edit. Do not require a near-identical duration: trust
+        // the YouTube Music Official Music Video classification plus artist/title matching.
+        // Still reject lyric uploads and generic third-party results.
         if (pick.source != VideoArtSource.OFFICIAL) {
             Timber.tag("VideoArt").d("rejecting non-official video for ${song.id}: ${pick.source}")
             return null
         }
-        val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
-        if (!synced) {
-            Timber.tag("VideoArt").d("rejecting duration-mismatched video for ${song.id}: ${pick.length}s vs ${length}s")
-            return null
-        }
+        val synced = false
         // The selected video must supply both picture and sound; do not keep a muted picture-only
         // stream and silently continue using the separate song audio.
         val url = YTPlayerUtils.videoAudioStreamUrl(pick.videoId, maxHeight)
@@ -287,8 +283,8 @@ private object SongVideos {
             return null
         }
         Timber.tag("VideoArt").d(
-            "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
-                "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
+            "official music video for ${song.id}: ${pick.videoId} " +
+                "(${pick.length}s video for ${song.duration}s song); video soundtrack is used",
         )
         return SongVideo(pick.videoId, url, synced = synced)
     }
