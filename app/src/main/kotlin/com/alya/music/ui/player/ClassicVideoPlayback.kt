@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.alya.innertube.YouTube
 import com.alya.innertube.pages.VideoCounterpart
@@ -59,6 +60,7 @@ fun rememberClassicVideoCounterpart(song: MediaMetadata?): VideoCounterpart? {
  * owns picture and sound, queue transport, audio focus and seek state; this view only supplies
  * a TextureView surface.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun ClassicCounterpartVideoSurface(
     player: ExoPlayer,
