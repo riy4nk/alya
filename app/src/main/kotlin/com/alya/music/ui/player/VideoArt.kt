@@ -315,7 +315,7 @@ fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
  * connection as the song, and a taller one buys detail nobody asked for at the song's expense.
  */
 private const val MOBILE_HEIGHT = 360
-private const val WIFI_HEIGHT = 480
+private const val WIFI_HEIGHT = 720
 
 /** Whether the phone is on a connection that charges by the megabyte, as it changes. */
 @Composable
