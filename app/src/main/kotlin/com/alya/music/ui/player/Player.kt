@@ -3131,12 +3131,20 @@ private fun BoxScope.LandscapePlayer(
                                 PlayerDesign.FULL_ART, PlayerDesign.VIDEO -> Box(Modifier.fillMaxSize())
 
                                 PlayerDesign.CLASSIC ->
-                                    Thumbnail(
-                                        sliderPositionProvider = sliderPositionProvider,
-                                        modifier = Modifier.animateContentSize(),
-                                        isPlayerExpanded = isExpandedProvider,
-                                        isLandscape = true,
-                                        isListenTogetherGuest = isListenTogetherGuest,
+                                    VideoStage(
+                                        song = mediaMetadata,
+                                        playerConnection = playerConnection,
+                                        background = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier.fillMaxSize().animateContentSize(),
+                                        songContent = {
+                                            Thumbnail(
+                                                sliderPositionProvider = sliderPositionProvider,
+                                                modifier = Modifier.fillMaxSize().animateContentSize(),
+                                                isPlayerExpanded = isExpandedProvider,
+                                                isLandscape = true,
+                                                isListenTogetherGuest = isListenTogetherGuest,
+                                            )
+                                        },
                                     )
                             }
                         }
