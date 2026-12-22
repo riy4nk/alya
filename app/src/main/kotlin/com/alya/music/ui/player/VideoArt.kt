@@ -11,11 +11,14 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,11 +48,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -120,6 +126,7 @@ data class LivePerformanceVideo(
     val title: String,
     val channel: String,
     val length: Int,
+    val streamUrl: String,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -171,30 +178,57 @@ private object SongVideos {
         return lookup.await()
     }
 
-    suspend fun liveForSong(song: MediaMetadata): List<LivePerformanceVideo> {
+    private class FoundLive(val videos: List<LivePerformanceVideo>, val at: Long)
+    private val knownLive = LruCache<String, FoundLive>(200)
+    private val pendingLive = HashMap<String, Deferred<List<LivePerformanceVideo>>>()
+
+    suspend fun liveForSong(song: MediaMetadata, maxHeight: Int): List<LivePerformanceVideo> {
         if (song.title.isBlank()) return emptyList()
-        val picks = VideoArtFinder.findLive(
-            VideoArtSong(
-                title = song.title,
-                artists = VideoArtText.splitArtists(song.artists.map { it.name }),
-                length = song.duration.coerceAtLeast(0),
-            ),
-            webSearch = { query ->
-                YouTube.videoArtLiveRows(query).getOrElse { error ->
-                    Timber.tag("VideoArt").w(error, "live-performance search failed for ${song.id}")
-                    emptyList()
+        val key = "${song.id}@$maxHeight"
+        knownLive.get(key)?.let { found ->
+            if (SystemClock.elapsedRealtime() - found.at < KEEP_NONE_MS) return found.videos
+        }
+        val lookup = synchronized(pendingLive) {
+            pendingLive.getOrPut(key) {
+                scope.async {
+                    val picks = VideoArtFinder.findLive(
+                        VideoArtSong(
+                            title = song.title,
+                            artists = VideoArtText.splitArtists(song.artists.map { it.name }),
+                            length = song.duration.coerceAtLeast(0),
+                        ),
+                        webSearch = { query ->
+                            YouTube.videoArtLiveRows(query).getOrElse { error ->
+                                Timber.tag("VideoArt").w(error, "live-performance search failed for ${song.id}")
+                                emptyList()
+                            }
+                        },
+                    )
+                    val playable = picks.asSequence().take(3).mapNotNull { pick ->
+                        val url = runCatching {
+                            YTPlayerUtils.videoAudioStreamUrl(pick.videoId, maxHeight)
+                        }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                        LivePerformanceVideo(
+                            videoId = pick.videoId,
+                            title = pick.title,
+                            channel = pick.channel.orEmpty(),
+                            length = pick.length,
+                            streamUrl = url,
+                        )
+                    }.toList()
+                    knownLive.put(key, FoundLive(playable, SystemClock.elapsedRealtime()))
+                    synchronized(pendingLive) { pendingLive.remove(key) }
+                    playable
                 }
-            },
-        )
-        return picks.map { LivePerformanceVideo(it.videoId, it.title, it.channel.orEmpty(), it.length) }
+            }
+        }
+        return lookup.await()
     }
 
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
-        // A song that is itself a video already is the picture to show, and its own sound.
+        // If the queue item is already a video, reuse its own picture and soundtrack.
         if (song.isVideoSong) {
-            // Keep the video candidate even when the muted-preview URL cannot be resolved.
-            // The explicit A/V mode has its own muxed-stream resolver and may still work.
-            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight)
+            val url = YTPlayerUtils.videoAudioStreamUrl(song.id, maxHeight)
             if (url.isNullOrBlank()) return null
             return SongVideo(song.id, url, synced = true)
         }
@@ -240,9 +274,11 @@ private object SongVideos {
             Timber.tag("VideoArt").d("rejecting duration-mismatched video for ${song.id}: ${pick.length}s vs ${length}s")
             return null
         }
-        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight)
+        // The selected video must supply both picture and sound; do not keep a muted picture-only
+        // stream and silently continue using the separate song audio.
+        val url = YTPlayerUtils.videoAudioStreamUrl(pick.videoId, maxHeight)
         if (url.isNullOrBlank()) {
-            Timber.tag("VideoArt").w("No video-only stream for matched official video ${pick.videoId}")
+            Timber.tag("VideoArt").w("No muxed audio/video stream for matched official video ${pick.videoId}")
             return null
         }
         Timber.tag("VideoArt").d(
@@ -423,10 +459,16 @@ fun VideoStage(
     song: MediaMetadata?,
     playerConnection: PlayerConnection,
     modifier: Modifier = Modifier,
+    isFullScreen: Boolean = false,
+    onToggleFullScreen: () -> Unit = {},
     songContent: (@Composable (VideoStageContent) -> Unit)? = null,
 ) {
     var video by remember(song?.id) { mutableStateOf<SongVideo?>(null) }
     var findingVideo by remember(song?.id) { mutableStateOf(false) }
+    var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
+    var liveLoading by remember(song?.id) { mutableStateOf(false) }
+    var showLivePicker by remember(song?.id) { mutableStateOf(false) }
+    var showMobileDataDialog by remember(song?.id) { mutableStateOf(false) }
     var videoLookupMessage by remember(song?.id) { mutableStateOf<String?>(null) }
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
@@ -436,175 +478,141 @@ fun VideoStage(
     val canUseVideo = !isCasting && playerConnection.shouldBlockPlaybackChanges?.invoke() != true
     var videoMode by remember(song?.id) { mutableStateOf(false) }
     var selectedLive by remember(song?.id) { mutableStateOf<LivePerformanceVideo?>(null) }
-    var liveResults by remember(song?.id) { mutableStateOf<List<LivePerformanceVideo>>(emptyList()) }
-    var liveLoading by remember(song?.id) { mutableStateOf(false) }
-    var showLivePicker by remember(song?.id) { mutableStateOf(false) }
-    var showMobileDataDialog by remember(song?.id) { mutableStateOf(false) }
-    var audioVideoUrl by remember(song?.id) { mutableStateOf<String?>(null) }
-    var resolvingAudioVideo by remember(song?.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val activeVideoId = selectedLive?.videoId ?: video?.videoId
-    val isLiveAlternative = selectedLive != null
+    // Discover which choices actually work when the song changes. The tabs are only drawn for
+    // sources with a resolvable stream; unavailable Video or Live choices never become dead buttons.
+    LaunchedEffect(song?.id, onMobile) {
+        val requestedSong = song
+        video = null
+        liveResults = emptyList()
+        videoMode = false
+        selectedLive = null
+        showLivePicker = false
+        videoLookupMessage = null
+        if (requestedSong == null) {
+            findingVideo = false
+            liveLoading = false
+            return@LaunchedEffect
+        }
 
-    LaunchedEffect(videoMode, selectedLive?.videoId, videoAllowed, onMobile) {
-        audioVideoUrl = null
-        if (!videoAllowed) {
-            // Wi-Fi → metered transitions must stop both official and Live video when the
-            // listener has not explicitly allowed video over mobile data.
-            videoMode = false
-            selectedLive = null
-            resolvingAudioVideo = false
-            return@LaunchedEffect
-        }
-        // Official Song / Video uses the existing song as the audio master. Only an explicitly
-        // selected Live performance gets its own muxed audiovisual stream.
-        val liveId = selectedLive?.videoId
-        if (!videoMode || liveId.isNullOrBlank()) {
-            resolvingAudioVideo = false
-            return@LaunchedEffect
-        }
-        resolvingAudioVideo = true
+        findingVideo = true
+        liveLoading = true
         val height = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT
-        audioVideoUrl = try {
-            YTPlayerUtils.videoAudioStreamUrl(liveId, height)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Timber.tag("VideoArt").w(error, "Could not resolve Live A/V stream for $liveId")
-            null
+        kotlinx.coroutines.coroutineScope {
+            val videoSearch = async(Dispatchers.IO) {
+                runCatching { SongVideos.forSong(requestedSong, height) }.getOrNull()
+            }
+            val liveSearch = async(Dispatchers.IO) {
+                runCatching { SongVideos.liveForSong(requestedSong, height) }.getOrDefault(emptyList())
+            }
+            video = videoSearch.await()
+            liveResults = liveSearch.await()
         }
-        resolvingAudioVideo = false
-        if (audioVideoUrl == null) {
-            videoMode = false
-            selectedLive = null
-            Timber.tag("VideoArt").w("No muxed A/V stream for Live alternative $liveId")
+        findingVideo = false
+        liveLoading = false
+        if (video == null) {
+            Timber.tag("VideoArt").d("No playable official video for ${requestedSong.id}; hiding Video mode")
+        }
+        if (liveResults.isEmpty()) {
+            Timber.tag("VideoArt").d("No playable Live alternatives for ${requestedSong.id}; hiding Live mode")
         }
     }
 
+    val isLiveAlternative = selectedLive != null
+    val activeVideoId = selectedLive?.videoId ?: video?.videoId
+    val activeStreamUrl = selectedLive?.streamUrl ?: video?.streamUrl
+
     val modeControls: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+        if (!isFullScreen) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TextButton(
-                    onClick = {
-                        videoMode = false
-                        selectedLive = null
-                        showLivePicker = false
-                    },
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
                 ) {
-                    Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                }
-                TextButton(
-                    enabled = song != null && !findingVideo && canUseVideo,
-                    onClick = {
-                        if (!videoAllowed) {
-                            showMobileDataDialog = true
-                            return@TextButton
-                        }
-                        val requestedSong = song
-                        if (requestedSong != null) {
+                    TextButton(
+                        onClick = {
+                            videoMode = false
                             selectedLive = null
                             showLivePicker = false
-                            if (video != null) {
-                                videoMode = true
-                            } else {
-                                findingVideo = true
-                                videoLookupMessage = null
-                                scope.launch {
-                                    video = try {
-                                        SongVideos.forSong(
-                                            requestedSong,
-                                            maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT,
-                                        )
-                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                        throw cancelled
-                                    } catch (error: Exception) {
-                                        Timber.tag("VideoArt").w(error, "Could not find official video for ${requestedSong.id}")
-                                        null
-                                    } finally {
-                                        findingVideo = false
-                                    }
-                                    if (video != null) {
-                                        videoMode = true
-                                    } else {
-                                        videoLookupMessage = "Video yang cocok belum ditemukan."
-                                    }
+                        },
+                    ) {
+                        Text(
+                            "Lagu",
+                            color = if (!videoMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if (video != null) {
+                        TextButton(
+                            enabled = !findingVideo && videoAllowed && canUseVideo,
+                            onClick = {
+                                if (!videoAllowed) {
+                                    showMobileDataDialog = true
+                                } else {
+                                    selectedLive = null
+                                    showLivePicker = false
+                                    videoMode = true
                                 }
-                            }
+                            },
+                        ) {
+                            Text(
+                                "Video",
+                                color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
-                    },
-                ) {
-                    Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                }
-                TextButton(
-                    enabled = canUseVideo && song != null,
-                    onClick = {
-                        if (!videoAllowed) {
-                            showMobileDataDialog = true
-                            return@TextButton
-                        }
-                        val opening = !showLivePicker
-                        showLivePicker = opening
-                        if (opening && !liveLoading && liveResults.isEmpty() && song != null) {
-                            liveLoading = true
-                            scope.launch {
-                                try {
-                                    liveResults = SongVideos.liveForSong(song)
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (error: Exception) {
-                                    Timber.tag("VideoArt").w(error, "Could not load Live alternatives for ${song.id}")
-                                    liveResults = emptyList()
-                                } finally {
-                                    liveLoading = false
+                    }
+                    if (liveResults.isNotEmpty()) {
+                        TextButton(
+                            enabled = videoAllowed && canUseVideo,
+                            onClick = {
+                                if (!videoAllowed) {
+                                    showMobileDataDialog = true
+                                } else {
+                                    showLivePicker = !showLivePicker
                                 }
-                            }
+                            },
+                        ) {
+                            Text(
+                                "Live",
+                                color = if (isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
-                    },
-                ) {
-                    Text("Live", color = if (isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
                 }
-            }
 
-            if (findingVideo || resolvingAudioVideo) {
-                Text(
-                    text = if (findingVideo) "Mencari video…" else "Menyiapkan video…",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            } else if (videoLookupMessage != null && !videoMode) {
-                Text(
-                    text = videoLookupMessage.orEmpty(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-
-            if (showLivePicker) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
-                        .padding(8.dp),
-                ) {
+                if (findingVideo || liveLoading) {
                     Text(
-                        "Pertunjukan langsung",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "Memeriksa pilihan video…",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
                     )
-                    when {
-                        liveLoading -> Text("Mencari video…", color = MaterialTheme.colorScheme.onSurface)
-                        liveResults.isEmpty() -> Text("Belum ada hasil yang cocok.", color = MaterialTheme.colorScheme.onSurface)
-                        else -> liveResults.take(5).forEach { candidate ->
+                } else if (videoLookupMessage != null && !videoMode) {
+                    Text(
+                        text = videoLookupMessage.orEmpty(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+
+                if (showLivePicker && liveResults.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
+                            .padding(8.dp),
+                    ) {
+                        Text(
+                            "Pertunjukan langsung",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        liveResults.forEach { candidate ->
                             TextButton(
                                 onClick = {
                                     selectedLive = candidate
@@ -626,40 +634,43 @@ fun VideoStage(
     }
 
     val artworkOverlay: (@Composable BoxScope.() -> Unit)? =
-        when {
-            !videoMode -> null
-            !isLiveAlternative && video?.streamUrl?.isNotBlank() == true -> ({
-                VideoArt(
-                    video = video!!,
-                    playerConnection = playerConnection,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            })
-            isLiveAlternative && audioVideoUrl != null && activeVideoId != null -> ({
-                key(activeVideoId, audioVideoUrl) {
-                    AudibleVideo(
-                        streamUrl = audioVideoUrl!!,
-                        playerConnection = playerConnection,
-                        startAtSongPosition = false,
-                        onFailure = {
-                            videoMode = false
-                            selectedLive = null
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+        if (videoMode && !activeStreamUrl.isNullOrBlank() && activeVideoId != null) {
+            ({
+                Box(Modifier.fillMaxSize()) {
+                    key(activeVideoId, activeStreamUrl) {
+                        AudibleVideo(
+                            streamUrl = activeStreamUrl,
+                            playerConnection = playerConnection,
+                            startAtSongPosition = true,
+                            onFailure = {
+                                videoMode = false
+                                selectedLive = null
+                                videoLookupMessage = "Video gagal diputar. Lagu dilanjutkan."
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.58f))
+                            .clickable(onClick = onToggleFullScreen),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.fullscreen),
+                            contentDescription = if (isFullScreen) "Keluar dari layar penuh" else "Perbesar video",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             })
-            else -> ({
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Menyiapkan video…",
-                        color = Color.White,
-                    )
-                }
-            })
+        } else {
+            null
         }
 
     if (showMobileDataDialog) {
@@ -681,7 +692,6 @@ fun VideoStage(
         }
     }
 }
-
 /**
  * An opt-in audiovisual player. It temporarily takes playback from the service player;
  * PlayerConnection keeps the queue item unchanged and restores Song mode on disposal or failure.
@@ -774,13 +784,8 @@ private fun AudibleVideo(
 }
 
 /**
- * The video, muted, filling the space the way the still artwork does and faded in over it once it
- * is on screen. The sound is always the song's own, from the player; this is only the picture, and
- * it stops whenever the app is out of sight.
- *
- * When [SongVideo.synced] it is kept to the song's position and follows every pause and seek.
- * Otherwise it starts about as far in as the song is, past the opening titles, and goes round
- * again for as long as the song plays.
+ * Legacy muted visual-only renderer. The Song / Video selector above now uses [AudibleVideo]
+ * so the selected video's own audio is heard in Video mode.
  */
 @OptIn(UnstableApi::class)
 @Composable
