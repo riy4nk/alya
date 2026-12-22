@@ -80,7 +80,17 @@ object VideoArtFinder {
         officialOnly: Boolean = false,
     ): VideoArtResult {
         val main = song.artists.firstOrNull().orEmpty()
-        val official = pickOfficial(song, musicSearch("${song.title} $main".trim()).take(musicCandidates))
+        val musicRows = musicSearch("${song.title} $main".trim()).take(musicCandidates)
+        // YouTube Music can label an artist-uploaded tour recording as an OMV. Those are not the
+        // official music video requested by the playback selector, even when the title includes
+        // the exact song name and the channel belongs to the artist.
+        val candidates =
+            if (officialOnly) {
+                musicRows.filterNot { row -> words(fold(row.title)).contains("tour") }
+            } else {
+                musicRows
+            }
+        val official = pickOfficial(song, candidates)
         if (official != null && official.source == VideoArtSource.OFFICIAL) return VideoArtResult(official)
         // Playback mode requires the artist's official music video; never substitute a scored upload or lyric video.
         if (officialOnly) return VideoArtResult(null, listOf("no official music video found"))
