@@ -395,7 +395,11 @@ class PlayerConnection(
     fun detachVideoPlayer(videoPlayer: ExoPlayer, restoreSong: Boolean = true) {
         if (alternateVideoPlayer !== videoPlayer) return
         runCatching {
-            val resume = videoPlayer.playWhenReady && videoPlayer.playbackState != STATE_ENDED
+            val resume = if (videoPlayer.playbackState == STATE_ENDED) {
+                alternateVideoResumeSong
+            } else {
+                videoPlayer.playWhenReady
+            }
             val position = if (
                 alternateVideoFollowsSongPosition &&
                 videoPlayer.playbackState != Player.STATE_IDLE
@@ -452,7 +456,13 @@ class PlayerConnection(
                     castHandler.play()
                 }
             } else {
-                (alternateVideoPlayer ?: player).togglePlayPause()
+                val alternate = alternateVideoPlayer
+                if (alternate != null) {
+                    alternate.togglePlayPause()
+                    alternateVideoResumeSong = alternate.playWhenReady
+                } else {
+                    player.togglePlayPause()
+                }
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in togglePlayPause")
@@ -473,6 +483,7 @@ class PlayerConnection(
                     active.prepare()
                 }
                 active.playWhenReady = true
+                if (alternateVideoPlayer != null) alternateVideoResumeSong = true
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in play")
@@ -488,7 +499,13 @@ class PlayerConnection(
             if (castHandler?.isCasting?.value == true) {
                 castHandler.pause()
             } else {
-                (alternateVideoPlayer ?: player).playWhenReady = false
+                val alternate = alternateVideoPlayer
+                if (alternate != null) {
+                    alternate.playWhenReady = false
+                    alternateVideoResumeSong = false
+                } else {
+                    player.playWhenReady = false
+                }
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in pause")
