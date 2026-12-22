@@ -3682,6 +3682,7 @@ private fun RingIconButton(
 @Composable
 private fun FullArtPortrait(
     mediaMetadata: MediaMetadata?,
+    playerConnection: PlayerConnection,
     playerSeeker: PlayerSeeker,
     isRtlLayout: Boolean,
     isListenTogetherGuest: Boolean,
@@ -3700,8 +3701,7 @@ private fun FullArtPortrait(
             modifier = Modifier.fillMaxSize(),
         )
         SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-        val queueTitle by LocalPlayerConnection.current?.queueTitle?.collectAsStateWithLifecycle()
-            ?: remember { mutableStateOf(null) }
+        val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
         val headerStyle = MaterialTheme.typography.titleMedium.copy(
             shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f),
         )
