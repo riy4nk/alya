@@ -26,7 +26,7 @@
 - The Live alternative player is not yet bridged to Android's MediaSession/notification, headset buttons, Bluetooth controls, or Cast. Cast remains on the normal song player.
 - Sleep-timer and Listen Together interactions need device validation; guest playback changes are rejected by the player handoff.
 - YouTube client availability, muxed progressive stream coverage, token/cipher behavior, and actual playback cannot be proven by compilation alone.
-- Video and Live playback are limited to muxed MP4 with a maximum requested height of 360p on mobile data and 480p on Wi-Fi. Unsupported videos are hidden or fall back to Song mode.
+- Video and Live playback are limited to muxed MP4 with a maximum requested height of 360p on mobile data and 720p on Wi-Fi. Unsupported videos are hidden or fall back to Song mode.
 - Real-device testing is still required for position continuity, lifecycle/rotation, buffering, data usage, playback errors, and queue transitions.
 
 ## Acceptance checks
