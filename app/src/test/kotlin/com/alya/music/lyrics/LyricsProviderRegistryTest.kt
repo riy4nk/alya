@@ -18,6 +18,7 @@ class LyricsProviderRegistryTest {
         assertEquals("LrcRed", migrated.first())
         assertEquals("Paxsenix", migrated[1])
         assertEquals("BetterLyrics", migrated[2])
+        assertTrue("LrcRed", migrated.contains("LrcRed"))
         assertEquals(LyricsProviderRegistry.providerNames.toSet(), migrated.toSet())
     }
 
