@@ -480,6 +480,75 @@ fun BottomSheetPlayer(
     val castDuration by castHandler?.castDuration?.collectAsStateWithLifecycle() ?: remember { mutableLongStateOf(0L) }
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
 
+    // The playback source is independent of PlayerDesign: only Classic exposes this selector
+    // in the first experiment. A live broadcast is always represented by its own mode.
+    var classicPlaybackMode by rememberSaveable(mediaMetadata?.id) {
+        mutableStateOf(if (isLive) ClassicPlaybackMode.LIVE else ClassicPlaybackMode.MUSIC)
+    }
+    val classicSongVideo =
+        if (playerDesign == PlayerDesign.CLASSIC && !isLive) {
+            rememberSongVideo(mediaMetadata, requireAudioVideo = true)
+        } else {
+            null
+        }
+    val isVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
+    val isInListenTogetherRoom =
+        listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
+    val canPlayClassicVideo =
+        !isLive &&
+            !isCasting &&
+            !isListenTogetherGuest &&
+            !isInListenTogetherRoom &&
+            classicSongVideo?.playbackUrl != null
+
+    LaunchedEffect(mediaMetadata?.id, isLive) {
+        classicPlaybackMode = if (isLive) ClassicPlaybackMode.LIVE else ClassicPlaybackMode.MUSIC
+    }
+
+    // If the service rejects or loses the video stream it restores the original music item.
+    LaunchedEffect(isVideoPlaybackActive, mediaMetadata?.id) {
+        if (classicPlaybackMode == ClassicPlaybackMode.VIDEO && !isVideoPlaybackActive) {
+            classicPlaybackMode = ClassicPlaybackMode.MUSIC
+            Toast.makeText(context, "Video unavailable. Returned to Music.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val onClassicModeSelected: (ClassicPlaybackMode) -> Unit = { mode ->
+        when (mode) {
+            ClassicPlaybackMode.MUSIC -> {
+                if (playerConnection.service.isVideoPlaybackActive.value) {
+                    val videoPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val videoDuration = playerConnection.player.duration
+                    val songDuration = (mediaMetadata?.duration?.toLong() ?: 0L) * 1000L
+                    val mappedPosition =
+                        if (classicSongVideo?.synced == true || videoDuration <= 0L || songDuration <= 0L) {
+                            videoPosition
+                        } else {
+                            (videoPosition.toDouble() / videoDuration * songDuration)
+                                .toLong()
+                                .coerceIn(0L, songDuration)
+                        }
+                    playerConnection.service.restoreMusicAfterVideo(mappedPosition)
+                }
+                classicPlaybackMode = ClassicPlaybackMode.MUSIC
+            }
+
+            ClassicPlaybackMode.VIDEO -> {
+                val streamUrl = classicSongVideo?.playbackUrl
+                if (canPlayClassicVideo && !streamUrl.isNullOrBlank()) {
+                    val position = playerConnection.player.currentPosition
+                    if (playerConnection.service.playVideoForCurrentSong(streamUrl, position)) {
+                        classicPlaybackMode = ClassicPlaybackMode.VIDEO
+                    }
+                }
+            }
+
+            ClassicPlaybackMode.LIVE -> {
+                if (isLive) classicPlaybackMode = ClassicPlaybackMode.LIVE
+            }
+        }
+    }
+
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(state.isExpanded) {
@@ -2008,6 +2077,11 @@ fun BottomSheetPlayer(
                     showInlineLyrics = showInlineLyrics,
                     isFullScreen = isFullScreen,
                     isLive = isLive,
+                    classicPlaybackMode = classicPlaybackMode,
+                    classicSongVideo = classicSongVideo,
+                    isVideoPlaybackActive = isVideoPlaybackActive,
+                    canPlayClassicVideo = canPlayClassicVideo,
+                    onClassicModeSelected = onClassicModeSelected,
                     isRtlLayout = isRtlLayout,
                     isListenTogetherGuest = isListenTogetherGuest,
                     effectiveIsPlaying = effectiveIsPlaying,
@@ -2442,10 +2516,22 @@ fun BottomSheetPlayer(
                                 .padding(bottom = bottomPadding)
                                 .animateContentSize(),
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.weight(1f),
                         ) {
+                            if (playerDesign == PlayerDesign.CLASSIC && !showInlineLyrics) {
+                                ClassicPlaybackModeSelector(
+                                    selectedMode = if (isLive) ClassicPlaybackMode.LIVE else classicPlaybackMode,
+                                    isLive = isLive,
+                                    canPlayVideo = canPlayClassicVideo,
+                                    onModeSelected = onClassicModeSelected,
+                                )
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            ) {
                             // Remember lambdas to prevent unnecessary recomposition
                             val currentSliderPosition by rememberUpdatedState(sliderPosition)
                             val sliderPositionProvider = remember { { currentSliderPosition } }
@@ -2463,13 +2549,35 @@ fun BottomSheetPlayer(
                                         isFullScreen = isFullScreen,
                                     )
                                 } else {
-                                    Thumbnail(
-                                        sliderPositionProvider = sliderPositionProvider,
-                                        modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
-                                        isPlayerExpanded = isExpandedProvider,
-                                        isListenTogetherGuest = isListenTogetherGuest,
-                                    )
+                                    when {
+                                        playerDesign == PlayerDesign.CLASSIC &&
+                                            classicPlaybackMode == ClassicPlaybackMode.VIDEO &&
+                                            isVideoPlaybackActive ->
+                                            MainPlayerVideoSurface(
+                                                song = mediaMetadata,
+                                                playerConnection = playerConnection,
+                                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                            )
+
+                                        playerDesign == PlayerDesign.CLASSIC &&
+                                            classicPlaybackMode == ClassicPlaybackMode.LIVE &&
+                                            isLive ->
+                                            MainPlayerVideoSurface(
+                                                song = mediaMetadata,
+                                                playerConnection = playerConnection,
+                                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                            )
+
+                                        else ->
+                                            Thumbnail(
+                                                sliderPositionProvider = sliderPositionProvider,
+                                                modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
+                                                isPlayerExpanded = isExpandedProvider,
+                                                isListenTogetherGuest = isListenTogetherGuest,
+                                            )
+                                    }
                                 }
+                            }
                             }
                         }
 
@@ -2899,6 +3007,11 @@ private fun BoxScope.LandscapePlayer(
     showInlineLyrics: Boolean,
     isFullScreen: Boolean,
     isLive: Boolean,
+    classicPlaybackMode: ClassicPlaybackMode,
+    classicSongVideo: SongVideo?,
+    isVideoPlaybackActive: Boolean,
+    canPlayClassicVideo: Boolean,
+    onClassicModeSelected: (ClassicPlaybackMode) -> Unit,
     isRtlLayout: Boolean,
     isListenTogetherGuest: Boolean,
     effectiveIsPlaying: Boolean,
@@ -3121,13 +3234,47 @@ private fun BoxScope.LandscapePlayer(
                                 PlayerDesign.FULL_ART, PlayerDesign.VIDEO -> Box(Modifier.fillMaxSize())
 
                                 PlayerDesign.CLASSIC ->
-                                    Thumbnail(
-                                        sliderPositionProvider = sliderPositionProvider,
-                                        modifier = Modifier.animateContentSize(),
-                                        isPlayerExpanded = isExpandedProvider,
-                                        isLandscape = true,
-                                        isListenTogetherGuest = isListenTogetherGuest,
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.fillMaxSize(),
+                                    ) {
+                                        ClassicPlaybackModeSelector(
+                                            selectedMode = if (isLive) ClassicPlaybackMode.LIVE else classicPlaybackMode,
+                                            isLive = isLive,
+                                            canPlayVideo = canPlayClassicVideo,
+                                            onModeSelected = onClassicModeSelected,
+                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        ) {
+                                            when {
+                                                classicPlaybackMode == ClassicPlaybackMode.VIDEO &&
+                                                    isVideoPlaybackActive ->
+                                                    MainPlayerVideoSurface(
+                                                        song = mediaMetadata,
+                                                        playerConnection = playerConnection,
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                                    )
+
+                                                classicPlaybackMode == ClassicPlaybackMode.LIVE && isLive ->
+                                                    MainPlayerVideoSurface(
+                                                        song = mediaMetadata,
+                                                        playerConnection = playerConnection,
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                                                    )
+
+                                                else ->
+                                                    Thumbnail(
+                                                        sliderPositionProvider = sliderPositionProvider,
+                                                        modifier = Modifier.animateContentSize(),
+                                                        isPlayerExpanded = isExpandedProvider,
+                                                        isLandscape = true,
+                                                        isListenTogetherGuest = isListenTogetherGuest,
+                                                    )
+                                            }
+                                        }
+                                    }
                             }
                         }
                     }
