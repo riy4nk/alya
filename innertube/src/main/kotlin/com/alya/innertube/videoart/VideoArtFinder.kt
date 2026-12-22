@@ -98,18 +98,21 @@ object VideoArtFinder {
         candidates: Int = WEB_CANDIDATES,
     ): List<VideoArtPick> {
         if (song.title.isBlank() || song.artists.isEmpty()) return emptyList()
-        val artist = song.artists.first()
+        val artists = song.artists.filter(String::isNotBlank).distinct()
         // Match whole words: substring matching would incorrectly treat titles such as
-        // "Olive Branch" as live performances.
+        // "Olive Branch" as live performances. Consider every credited artist, not only
+        // the first one, so collaborations can surface official performances too.
         val liveWords = setOf("live", "concert", "performance", "session", "stage", "festival")
-        return webSearch("${coreTitle(song.title)} $artist live concert")
+        return webSearch("${coreTitle(song.title)} ${artists.joinToString(" ")} live concert")
             .asSequence()
             .take(candidates)
             .filter { row ->
                 words(row.title).any { it in liveWords } &&
                     contains(coreTitle(song.title), row.title) &&
                     (row.artistBadge || row.verified) &&
-                    (contains(artist, row.channel) || contains(artist, row.title))
+                    artists.any { artist ->
+                        contains(artist, row.channel) || contains(artist, row.title)
+                    }
             }
             .distinctBy { it.videoId }
             .take(5)
