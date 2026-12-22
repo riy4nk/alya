@@ -27,6 +27,7 @@ data class WatchEndpoint(
         @Serializable
         data class WatchEndpointMusicConfig(
             val musicVideoType: String,
+            val hasPersistentPlaylistPanel: Boolean? = null,
         ) {
             companion object {
                 const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
