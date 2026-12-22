@@ -103,6 +103,8 @@ data class SongVideo(
     val videoId: String,
     val streamUrl: String,
     val synced: Boolean,
+    /** Muxed MP4 URL with this video's own audio; null when YouTube supplied only video-only formats. */
+    val playbackUrl: String? = null,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -134,8 +136,8 @@ private object SongVideos {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pending = HashMap<String, Deferred<SongVideo?>>()
 
-    suspend fun forSong(song: MediaMetadata, maxHeight: Int): SongVideo? {
-        val key = "${song.id}@$maxHeight"
+    suspend fun forSong(song: MediaMetadata, maxHeight: Int, requireAudioVideo: Boolean): SongVideo? {
+        val key = "${song.id}@$maxHeight@${if (requireAudioVideo) "av" else "visual"}"
         known.get(key)?.let { found ->
             val age = SystemClock.elapsedRealtime() - found.at
             if (age < if (found.video == null) KEEP_NONE_MS else KEEP_MS) return found.video
@@ -144,7 +146,7 @@ private object SongVideos {
             synchronized(pending) {
                 pending.getOrPut(key) {
                     scope.async {
-                        val found = runCatching { find(song, maxHeight) }.getOrNull()
+                        val found = runCatching { find(song, maxHeight, requireAudioVideo) }.getOrNull()
                         known.put(key, Found(found, SystemClock.elapsedRealtime()))
                         synchronized(pending) { pending.remove(key) }
                         found
@@ -154,11 +156,13 @@ private object SongVideos {
         return lookup.await()
     }
 
-    private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
-        // A song that is itself a video already is the picture to show, and its own sound.
+    private suspend fun find(song: MediaMetadata, maxHeight: Int, requireAudioVideo: Boolean): SongVideo? {
+        // A video song is already the requested picture. For Classic Video mode, also require
+        // a single muxed stream so the video's own audio can be played by the service player.
         if (song.isVideoSong) {
             val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
-            return SongVideo(song.id, url, synced = true)
+            val playbackUrl = if (requireAudioVideo) YTPlayerUtils.videoWithAudioStreamUrl(song.id, maxHeight) else null
+            return SongVideo(song.id, url, synced = true, playbackUrl = playbackUrl)
         }
 
         // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
@@ -185,6 +189,7 @@ private object SongVideos {
                 },
                 musicCandidates = CANDIDATES,
                 webCandidates = WEB_CANDIDATES,
+                officialOnly = requireAudioVideo,
             )
         val pick =
             found.pick ?: run {
@@ -195,11 +200,13 @@ private object SongVideos {
         // shorter edit — runs on its own.
         val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
         val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
+        val playbackUrl =
+            if (requireAudioVideo) YTPlayerUtils.videoWithAudioStreamUrl(pick.videoId, maxHeight) else null
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
         )
-        return SongVideo(pick.videoId, url, synced = synced)
+        return SongVideo(pick.videoId, url, synced = synced, playbackUrl = playbackUrl)
     }
 }
 
@@ -210,20 +217,24 @@ private object SongVideos {
  * while "save data on mobile" is on — the still artwork shows instead.
  */
 @Composable
-fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
+fun rememberSongVideo(song: MediaMetadata?, requireAudioVideo: Boolean = false): SongVideo? {
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val allowed = !onMobile || videoOnMobile
     // The size is settled when the video is looked up and then left alone. Asking again at a new
     // size every time the connection changed fetched a different address for the same song, which
     // put the picture back to the artwork and started it over.
-    return produceState<SongVideo?>(initialValue = null, song?.id, allowed) {
+    return produceState<SongVideo?>(initialValue = null, song?.id, allowed, requireAudioVideo) {
         // Leaving Wi-Fi without the switch on puts this back to nothing, which takes the video off
         // the screen and leaves the artwork — the song itself carries on either way.
         value = null
         if (!allowed) return@produceState
         song ?: return@produceState
-        value = SongVideos.forSong(song, maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT)
+        value = SongVideos.forSong(
+            song,
+            maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT,
+            requireAudioVideo = requireAudioVideo,
+        )
     }.value
 }
 
@@ -391,6 +402,68 @@ fun VideoStage(
                         1f to background,
                     ),
                 ),
+        )
+    }
+}
+
+/**
+ * Renders the video track from the service's main ExoPlayer. Classic Video mode swaps the
+ * current queue item's URI to a muxed audio/video stream, so one player owns picture, sound,
+ * MediaSession controls, and the queue. The album artwork stays behind the surface until its
+ * first frame arrives.
+ */
+@Composable
+fun MainPlayerVideoSurface(
+    song: MediaMetadata?,
+    playerConnection: PlayerConnection,
+    modifier: Modifier = Modifier,
+) {
+    val player = playerConnection.player
+    var firstFrame by remember(player, song?.id) { mutableStateOf(false) }
+    var videoSize by remember(player, song?.id) { mutableStateOf<VideoSize?>(null) }
+
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    firstFrame = true
+                }
+
+                override fun onVideoSizeChanged(size: VideoSize) {
+                    if (size.width > 0 && size.height > 0) videoSize = size
+                }
+            }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = song?.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        val size = videoSize
+        val surfaceModifier =
+            if (size == null) {
+                Modifier.fillMaxSize()
+            } else {
+                val aspect = size.width * size.pixelWidthHeightRatio / size.height
+                val height = max(maxWidth.value / aspect, maxHeight.value)
+                Modifier.requiredSize((height * aspect).dp, height.dp)
+            }
+
+        AndroidView(
+            factory = { context ->
+                TextureView(context).also { view -> player.setVideoTextureView(view) }
+            },
+            modifier = surfaceModifier.alpha(if (firstFrame) 1f else 0f),
+            onRelease = { view -> player.clearVideoTextureView(view) },
         )
     }
 }
