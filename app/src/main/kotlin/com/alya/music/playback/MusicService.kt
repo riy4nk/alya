@@ -354,6 +354,16 @@ class MusicService :
     private var isPausedByVolumeMute = false
 
     private var crossfadeEnabled = false
+    private val videoModeAllowedState = MutableStateFlow(true)
+    val isVideoModeAllowed = videoModeAllowedState.asStateFlow()
+    private data class VideoPlaybackRestore(
+        val mediaId: String,
+        val videoUri: String,
+        val originalMediaItem: MediaItem,
+    )
+    private var videoPlaybackRestore: VideoPlaybackRestore? = null
+    private val videoPlaybackActiveState = MutableStateFlow(false)
+    val isVideoPlaybackActive = videoPlaybackActiveState.asStateFlow()
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossfadeTriggerJob: Job? = null
@@ -460,6 +470,107 @@ class MusicService :
 
     lateinit var player: ExoPlayer
         private set
+
+    /**
+     * Temporarily replace the current song stream with a muxed video+audio stream for its
+     * YouTube Music counterpart. Queue metadata and mediaId remain those of the audio song.
+     */
+    fun playVideoForCurrentSong(
+        expectedMediaId: String,
+        streamUrl: String,
+        positionMs: Long,
+    ): Boolean {
+        if (!::player.isInitialized || streamUrl.isBlank() || !videoModeAllowedState.value) return false
+        val currentItem = player.currentMediaItem ?: return false
+        val index = player.currentMediaItemIndex
+        if (index == C.INDEX_UNSET || currentItem.mediaId != expectedMediaId) return false
+        if (expectedMediaId in liveBroadcasts.value) return false
+
+        // A stale URL or a new attempt must not leave a temporary queue item behind.
+        if (videoPlaybackRestore != null) {
+            restoreVideoPlayback(
+                positionMs = player.currentPosition,
+                restorePosition = videoPlaybackRestore?.mediaId == currentItem.mediaId,
+            )
+        }
+
+        val originalItem = player.currentMediaItem ?: return false
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex == C.INDEX_UNSET || originalItem.mediaId != expectedMediaId) return false
+
+        val videoUri = streamUrl
+        val videoItem =
+            originalItem.buildUpon()
+                .setUri(videoUri.toUri())
+                .setMimeType(MimeTypes.VIDEO_MP4)
+                // Never write a temporary, expiring video URL under the song's audio cache key.
+                .setCustomCacheKey(null)
+                .build()
+
+        videoPlaybackRestore =
+            VideoPlaybackRestore(
+                mediaId = originalItem.mediaId,
+                videoUri = videoUri,
+                originalMediaItem = originalItem,
+            )
+
+        val wasPlaying = player.playWhenReady
+        return runCatching {
+            player.playWhenReady = false
+            player.replaceMediaItem(currentIndex, videoItem)
+            player.prepare()
+            player.seekTo(currentIndex, positionMs.coerceAtLeast(0L))
+            player.playWhenReady = wasPlaying
+            videoPlaybackActiveState.value = true
+            Timber.tag(TAG).i("Classic video mode enabled for $expectedMediaId")
+            true
+        }.getOrElse { error ->
+            Timber.tag(TAG).w(error, "Could not start counterpart video for $expectedMediaId")
+            restoreVideoPlayback(positionMs = positionMs)
+            false
+        }
+    }
+
+    /** Return to the original audio item without changing its queue identity or sync timestamp. */
+    fun restoreMusicAfterVideo(positionMs: Long): Boolean =
+        restoreVideoPlayback(positionMs = positionMs)
+
+    /**
+     * Find our temporary item by its exact URL, not by mediaId alone. Queues may contain the same
+     * song more than once, so an id-only lookup can restore a different occurrence.
+     */
+    private fun restoreVideoPlayback(
+        positionMs: Long = 0L,
+        restorePosition: Boolean = true,
+    ): Boolean {
+        val saved = videoPlaybackRestore ?: return false
+        if (!::player.isInitialized) return false
+
+        val index =
+            (0 until player.mediaItemCount).firstOrNull { itemIndex ->
+                val item = player.getMediaItemAt(itemIndex)
+                item.mediaId == saved.mediaId &&
+                    item.localConfiguration?.uri?.toString() == saved.videoUri
+            }
+
+        if (index != null) {
+            val isCurrent = player.currentMediaItemIndex == index
+            val wasPlaying = player.playWhenReady
+            if (isCurrent) player.playWhenReady = false
+            player.replaceMediaItem(index, saved.originalMediaItem)
+            if (isCurrent && restorePosition) {
+                player.prepare()
+                player.seekTo(index, positionMs.coerceAtLeast(0L))
+                player.playWhenReady = wasPlaying
+            }
+        }
+
+        videoPlaybackRestore = null
+        videoPlaybackActiveState.value = false
+        Timber.tag(TAG).i("Classic video mode restored to Music for ${saved.mediaId}")
+        return true
+    }
+
     private var secondaryPlayer: ExoPlayer? = null
     private var fadingPlayer: ExoPlayer? = null
     private var isCrossfading = false
@@ -1558,6 +1669,10 @@ class MusicService :
         }.distinctUntilChanged()
             .collect(scope) { (enabled, duration, gapless) ->
                 crossfadeEnabled = enabled
+                videoModeAllowedState.value = !crossfadeEnabled && !isCrossfading
+                if (crossfadeEnabled && videoPlaybackRestore != null && ::player.isInitialized) {
+                    restoreMusicAfterVideo(player.currentPosition)
+                }
                 crossfadeDuration = duration * 1000f // Convert to ms
                 crossfadeGapless = gapless
             }
@@ -3598,6 +3713,14 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        videoPlaybackRestore?.let { saved ->
+            val transitionedUri = mediaItem?.localConfiguration?.uri?.toString()
+            if (mediaItem?.mediaId != saved.mediaId || transitionedUri != saved.videoUri) {
+                // We left this temporary video item. Repair only its old queue slot; do not seek
+                // or prepare the new song that is already becoming current.
+                restoreVideoPlayback(restorePosition = false)
+            }
+        }
         noteDirection(reason)
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             countRepeat()
@@ -4278,6 +4401,16 @@ class MusicService :
 
         if (!playerInitialized.value) {
             Timber.tag(TAG).e(error, "Player error occurred but player not initialized")
+            return
+        }
+
+        val failedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+        val temporaryVideo = videoPlaybackRestore
+        if (temporaryVideo != null && failedUri == temporaryVideo.videoUri) {
+            // A counterpart stream failing must not trigger YouTube's normal music-stream retry
+            // against a temporary video URI. Restore the original song at the same timestamp.
+            Timber.tag(TAG).w(error, "Counterpart video failed for ${temporaryVideo.mediaId}; restoring Music")
+            restoreMusicAfterVideo(player.currentPosition)
             return
         }
 
@@ -6223,6 +6356,10 @@ class MusicService :
             audioModeChangedListener = null
         }
         castConnectionHandler?.release()
+        // Temporary, expiring counterpart URLs must never be persisted as queue sources.
+        if (videoPlaybackRestore != null) {
+            restoreVideoPlayback(positionMs = player.currentPosition)
+        }
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }
@@ -6950,7 +7087,11 @@ class MusicService :
     }
 
     private fun performCrossfadeSwap() {
+        if (videoPlaybackRestore != null) {
+            restoreMusicAfterVideo(player.currentPosition)
+        }
         isCrossfading = true
+        videoModeAllowedState.value = false
         val nextPlayer = secondaryPlayer ?: return
         val currentPlayer = player
 
@@ -7054,6 +7195,7 @@ class MusicService :
         fadingPlayer?.release()
         fadingPlayer = null
         isCrossfading = false
+        videoModeAllowedState.value = !crossfadeEnabled
         applyEffectiveVolume()
         sleepTimer?.notifySongTransition()
 
