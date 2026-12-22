@@ -55,7 +55,6 @@ fun ClassicPlaybackModeSelector(
         modifier = modifier.padding(vertical = 8.dp),
     ) {
         ModeItem(
-            mode = ClassicPlaybackMode.MUSIC,
             label = "Music",
             icon = R.drawable.music_note,
             selected = selectedMode == ClassicPlaybackMode.MUSIC,
@@ -63,7 +62,6 @@ fun ClassicPlaybackModeSelector(
             onClick = { onModeSelected(ClassicPlaybackMode.MUSIC) },
         )
         ModeItem(
-            mode = ClassicPlaybackMode.VIDEO,
             label = "Video",
             icon = R.drawable.slow_motion_video,
             selected = selectedMode == ClassicPlaybackMode.VIDEO,
@@ -71,7 +69,6 @@ fun ClassicPlaybackModeSelector(
             onClick = { onModeSelected(ClassicPlaybackMode.VIDEO) },
         )
         ModeItem(
-            mode = ClassicPlaybackMode.LIVE,
             label = "Live",
             icon = R.drawable.radio,
             selected = isLive || selectedMode == ClassicPlaybackMode.LIVE,
@@ -83,7 +80,6 @@ fun ClassicPlaybackModeSelector(
 
 @Composable
 private fun ModeItem(
-    mode: ClassicPlaybackMode,
     label: String,
     icon: Int,
     selected: Boolean,
