@@ -600,7 +600,6 @@ private fun AudibleVideo(
     val inSight = lifecycle.isAtLeast(Lifecycle.State.STARTED)
     var videoSize by remember { mutableStateOf<VideoSize?>(null) }
     var attached by remember { mutableStateOf(false) }
-    var resumeWhenVisible by remember { mutableStateOf(false) }
 
     val player = remember(streamUrl) {
         val http = OkHttpClient.Builder().proxy(YouTube.proxy).build()
@@ -621,6 +620,15 @@ private fun AudibleVideo(
                 if (size.width > 0 && size.height > 0) videoSize = size
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    // A short official cut or a completed Live performance must not leave the
+                    // service song paused behind a finished frame.
+                    playerConnection.detachVideoPlayer(player)
+                    onFailure()
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Timber.tag("VideoArt").w(error, "A/V playback failed; returning to Song mode")
                 playerConnection.detachVideoPlayer(player)
@@ -638,14 +646,11 @@ private fun AudibleVideo(
     }
 
     LaunchedEffect(inSight, player, attached) {
-        if (!attached) return@LaunchedEffect
-        if (!inSight) {
-            resumeWhenVisible = player.playWhenReady
-            player.pause()
-        } else if (resumeWhenVisible) {
-            player.play()
-            resumeWhenVisible = false
-        }
+        if (!attached || inSight) return@LaunchedEffect
+        // Video playback is foreground-only. Hand playback back to the song when the app
+        // leaves the foreground so audio continues normally with the screen off.
+        playerConnection.detachVideoPlayer(player)
+        onFailure()
     }
 
     BoxWithConstraints(
