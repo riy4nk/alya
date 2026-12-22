@@ -99,13 +99,14 @@ object VideoArtFinder {
     ): List<VideoArtPick> {
         if (song.title.isBlank() || song.artists.isEmpty()) return emptyList()
         val artist = song.artists.first()
-        val liveWords = listOf("live", "concert", "live performance", "live at", "live session")
+        // Match whole words: substring matching would incorrectly treat titles such as
+        // "Olive Branch" as live performances.
+        val liveWords = setOf("live", "concert", "performance", "session", "stage", "festival")
         return webSearch("${coreTitle(song.title)} $artist live concert")
             .asSequence()
             .take(candidates)
             .filter { row ->
-                val title = fold(row.title)
-                liveWords.any { fold(it) in title } &&
+                words(row.title).any { it in liveWords } &&
                     contains(coreTitle(song.title), row.title) &&
                     (row.artistBadge || row.verified) &&
                     (contains(artist, row.channel) || contains(artist, row.title))
