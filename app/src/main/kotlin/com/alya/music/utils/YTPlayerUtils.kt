@@ -528,6 +528,49 @@ object YTPlayerUtils {
             null
         }
 
+
+    /**
+     * A single progressive MP4 containing both picture and sound, for the Classic player's
+     * Video mode. The existing [videoStreamUrl] deliberately selects video-only adaptive
+     * formats and must not be used as an audible playback source.
+     *
+     * Some YouTube clients do not expose muxed formats. In that case Video mode is unavailable
+     * for this result rather than silently pairing the picture with the music track's audio.
+     */
+    suspend fun videoWithAudioStreamUrl(
+        videoId: String,
+        maxHeight: Int = 720,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
+                val response =
+                    YouTube.player(videoId, null, client, null, null)
+                        .onFailure { Timber.tag(logTag).d("video audio: ${client.clientName} refused: ${it.message}") }
+                        .getOrNull()
+                        ?: continue
+                if (response.playabilityStatus.status != "OK") continue
+
+                // Progressive formats carry both audioQuality/audioChannels and a video track.
+                val format =
+                    response.streamingData
+                        ?.formats
+                        .orEmpty()
+                        .filter { candidate ->
+                            !candidate.isAudio &&
+                                candidate.height in 1..maxHeight &&
+                                candidate.mimeType.startsWith("video/mp4") &&
+                                "avc1" in candidate.mimeType &&
+                                candidate.audioQuality != null &&
+                                (candidate.audioChannels ?: 0) > 0
+                        }.maxByOrNull { it.height ?: 0 }
+                        ?: continue
+                val url = format.url?.takeIf { it.isNotBlank() } ?: continue
+                Timber.tag(logTag).d("video with audio: ${format.height}p from ${client.clientName}")
+                return@withContext url
+            }
+            null
+        }
+
     suspend fun playerResponseForPlayback(
         videoId: String,
         playlistId: String? = null,
