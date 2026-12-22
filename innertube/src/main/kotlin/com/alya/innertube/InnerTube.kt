@@ -5,6 +5,7 @@ import com.alya.innertube.models.MediaInfo
 import com.alya.innertube.models.ReturnYouTubeDislikeResponse
 import com.alya.innertube.models.YouTubeClient
 import com.alya.innertube.models.YouTubeLocale
+import com.alya.innertube.models.WatchEndpoint
 import com.alya.innertube.models.body.*
 import com.alya.innertube.models.response.NextResponse
 import com.alya.innertube.utils.parseCookieString
