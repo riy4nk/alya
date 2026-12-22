@@ -75,6 +75,7 @@ import coil3.compose.AsyncImage
 import com.alya.innertube.YouTube
 import com.alya.innertube.videoart.VideoArtFinder
 import com.alya.innertube.videoart.VideoArtSong
+import com.alya.innertube.videoart.VideoArtSource
 import com.alya.innertube.videoart.VideoArtText
 import com.alya.music.R
 import com.alya.music.constants.VideoOnMobileKey
