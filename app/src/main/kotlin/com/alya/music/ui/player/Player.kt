@@ -2005,6 +2005,7 @@ fun BottomSheetPlayer(
                     mediaMetadata = mediaMetadata,
                     showInlineLyrics = showInlineLyrics,
                     isFullScreen = isFullScreen,
+                    onToggleFullScreen = { isFullScreen = !isFullScreen },
                     isLive = isLive,
                     isRtlLayout = isRtlLayout,
                     isListenTogetherGuest = isListenTogetherGuest,
@@ -2464,6 +2465,8 @@ fun BottomSheetPlayer(
                                         song = mediaMetadata,
                                         playerConnection = playerConnection,
                                         modifier = Modifier.fillMaxSize(),
+                                        isFullScreen = isFullScreen,
+                                        onToggleFullScreen = { isFullScreen = !isFullScreen },
                                         songContent = { stageContent ->
                                             Thumbnail(
                                                 sliderPositionProvider = sliderPositionProvider,
@@ -2474,6 +2477,7 @@ fun BottomSheetPlayer(
                                                 isListenTogetherGuest = isListenTogetherGuest,
                                                 artworkTopContent = stageContent.modeControls,
                                                 artworkOverlay = stageContent.artworkOverlay,
+                                                artworkFullScreen = isFullScreen,
                                             )
                                         },
                                     )
@@ -2486,7 +2490,7 @@ fun BottomSheetPlayer(
                             // Leaves room for the retro bottom row, as on the front page; full screen
                             // has no row below.
                             Spacer(Modifier.height(if (isFullScreen) 24.dp else CassetteSpacerUnderTransport))
-                        } else {
+                        } else if (!isFullScreen) {
                             mediaMetadata?.let {
                                 controlsContent(it)
                             }
@@ -2906,6 +2910,7 @@ private fun BoxScope.LandscapePlayer(
     mediaMetadata: MediaMetadata?,
     showInlineLyrics: Boolean,
     isFullScreen: Boolean,
+    onToggleFullScreen: () -> Unit,
     isLive: Boolean,
     isRtlLayout: Boolean,
     isListenTogetherGuest: Boolean,
@@ -3132,6 +3137,8 @@ private fun BoxScope.LandscapePlayer(
                                         song = mediaMetadata,
                                         playerConnection = playerConnection,
                                         modifier = Modifier.fillMaxSize().animateContentSize(),
+                                        isFullScreen = isFullScreen,
+                                        onToggleFullScreen = onToggleFullScreen,
                                         songContent = { stageContent ->
                                             Thumbnail(
                                                 sliderPositionProvider = sliderPositionProvider,
@@ -3141,6 +3148,7 @@ private fun BoxScope.LandscapePlayer(
                                                 isListenTogetherGuest = isListenTogetherGuest,
                                                 artworkTopContent = stageContent.modeControls,
                                                 artworkOverlay = stageContent.artworkOverlay,
+                                                artworkFullScreen = isFullScreen,
                                             )
                                         },
                                     )
@@ -3149,7 +3157,7 @@ private fun BoxScope.LandscapePlayer(
                     }
                 }
 
-                Column(
+                if (!isFullScreen) Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         Modifier
