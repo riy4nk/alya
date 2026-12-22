@@ -413,13 +413,19 @@ private class PictureBuffer(
  * at its foot into [background], where the controls are. Until the video is moving — and for a
  * song without one — the artwork fills the same place.
  */
+/** Content slots that let Classic place mode controls above, and the chosen video inside, its cover. */
+data class VideoStageContent(
+    val modeControls: @Composable () -> Unit,
+    val artworkOverlay: (@Composable BoxScope.() -> Unit)?,
+)
+
 @Composable
 fun VideoStage(
     song: MediaMetadata?,
     playerConnection: PlayerConnection,
     background: Color,
     modifier: Modifier = Modifier,
-    songContent: (@Composable BoxScope.() -> Unit)? = null,
+    songContent: (@Composable (VideoStageContent) -> Unit)? = null,
 ) {
     var video by remember(song?.id) { mutableStateOf<SongVideo?>(null) }
     var findingVideo by remember(song?.id) { mutableStateOf(false) }
@@ -477,175 +483,190 @@ fun VideoStage(
         }
     }
 
-    Box(modifier.clipToBounds()) {
-        if (!videoMode && songContent != null) {
-            songContent()
-        } else {
+    val modeControls: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            ) {
+                TextButton(
+                    onClick = {
+                        videoMode = false
+                        selectedLive = null
+                        showLivePicker = false
+                    },
+                ) {
+                    Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                TextButton(
+                    enabled = song != null && !findingVideo && videoAllowed && canUseVideo,
+                    onClick = {
+                        val requestedSong = song
+                        if (requestedSong != null) {
+                            selectedLive = null
+                            showLivePicker = false
+                            if (video != null) {
+                                videoMode = true
+                            } else {
+                                findingVideo = true
+                                videoLookupMessage = null
+                                scope.launch {
+                                    video = try {
+                                        SongVideos.forSong(
+                                            requestedSong,
+                                            maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT,
+                                        )
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        Timber.tag("VideoArt").w(error, "Could not find official video for ${requestedSong.id}")
+                                        null
+                                    } finally {
+                                        findingVideo = false
+                                    }
+                                    if (video != null) {
+                                        videoMode = true
+                                    } else {
+                                        videoLookupMessage = "Video yang cocok belum ditemukan."
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                TextButton(
+                    enabled = videoAllowed && canUseVideo && song != null,
+                    onClick = {
+                        val opening = !showLivePicker
+                        showLivePicker = opening
+                        if (opening && !liveLoading && liveResults.isEmpty() && song != null) {
+                            liveLoading = true
+                            scope.launch {
+                                try {
+                                    liveResults = SongVideos.liveForSong(song)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    Timber.tag("VideoArt").w(error, "Could not load Live alternatives for ${song.id}")
+                                    liveResults = emptyList()
+                                } finally {
+                                    liveLoading = false
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text("Live", color = if (isLiveAlternative) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            if (findingVideo || resolvingAudioVideo) {
+                Text(
+                    text = if (findingVideo) "Mencari video…" else "Menyiapkan video…",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            } else if (videoLookupMessage != null && !videoMode) {
+                Text(
+                    text = videoLookupMessage.orEmpty(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+
+            if (showLivePicker) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
+                        .padding(8.dp),
+                ) {
+                    Text(
+                        "Pertunjukan langsung",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    when {
+                        liveLoading -> Text("Mencari video…", color = MaterialTheme.colorScheme.onSurface)
+                        liveResults.isEmpty() -> Text("Belum ada hasil yang cocok.", color = MaterialTheme.colorScheme.onSurface)
+                        else -> liveResults.take(5).forEach { candidate ->
+                            TextButton(
+                                onClick = {
+                                    selectedLive = candidate
+                                    videoMode = true
+                                    showLivePicker = false
+                                },
+                            ) {
+                                Text(
+                                    candidate.title,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val artworkOverlay: (@Composable BoxScope.() -> Unit)? =
+        when {
+            !videoMode -> null
+            !isLiveAlternative && video?.streamUrl?.isNotBlank() == true -> ({
+                VideoArt(
+                    video = video!!,
+                    playerConnection = playerConnection,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            })
+            isLiveAlternative && audioVideoUrl != null && activeVideoId != null -> ({
+                key(activeVideoId, audioVideoUrl) {
+                    AudibleVideo(
+                        streamUrl = audioVideoUrl!!,
+                        playerConnection = playerConnection,
+                        startAtSongPosition = false,
+                        onFailure = {
+                            videoMode = false
+                            selectedLive = null
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            })
+            else -> ({
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Menyiapkan video…",
+                        color = Color.White,
+                    )
+                }
+            })
+        }
+
+    if (songContent != null) {
+        songContent(VideoStageContent(modeControls, artworkOverlay))
+    } else {
+        Box(modifier.clipToBounds()) {
             AsyncImage(
                 model = song?.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-
-        if (videoMode && !isLiveAlternative && video != null) {
-            // Keep the service song audible and let the video-only player follow its position,
-            // pause state and seeks. This is the synchronized YouTube Music-style mode.
-            VideoArt(
-                video = video!!,
-                playerConnection = playerConnection,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else if (videoMode && isLiveAlternative && audioVideoUrl != null && activeVideoId != null) {
-            key(activeVideoId, audioVideoUrl) {
-                AudibleVideo(
-                    streamUrl = audioVideoUrl!!,
-                    playerConnection = playerConnection,
-                    startAtSongPosition = false,
-                    onFailure = {
-                        videoMode = false
-                        selectedLive = null
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        if (videoMode) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            STAGE_FADE_FROM to Color.Transparent,
-                            0.85f to background.copy(alpha = 0.85f),
-                            1f to background,
-                        ),
-                    ),
-            )
-        }
-
-        // One song stays one queue item. These choices only change the open player's source.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            // Keep the mode selector below Android's status bar / notification icons.
-            // Without this inset the top-right buttons sit underneath system UI and cannot be tapped.
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 8.dp, end = 8.dp),
-        ) {
-            TextButton(
-                onClick = {
-                    videoMode = false
-                    selectedLive = null
-                    showLivePicker = false
-                },
-            ) {
-                Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else Color.White)
-            }
-            TextButton(
-                enabled = song != null && !findingVideo && videoAllowed && canUseVideo,
-                onClick = {
-                    val requestedSong = song
-                    if (requestedSong != null) {
-                        selectedLive = null
-                        showLivePicker = false
-                        if (video != null) {
-                            videoMode = true
-                        } else {
-                            findingVideo = true
-                            videoLookupMessage = null
-                            scope.launch {
-                                video = try {
-                                    SongVideos.forSong(
-                                        requestedSong,
-                                        maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT,
-                                    )
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (error: Exception) {
-                                    Timber.tag("VideoArt").w(error, "Could not find official video for ${requestedSong.id}")
-                                    null
-                                } finally {
-                                    findingVideo = false
-                                }
-                                if (video != null) {
-                                    videoMode = true
-                                } else {
-                                    videoLookupMessage = "Video yang cocok belum ditemukan."
-                                }
-                            }
-                        }
-                    }
-                },
-            ) {
-                Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
-            }
-            TextButton(
-                enabled = videoAllowed && canUseVideo && song != null,
-                onClick = {
-                    showLivePicker = !showLivePicker
-                    if (!showLivePicker && !liveLoading && liveResults.isEmpty() && song != null) {
-                        liveLoading = true
-                        scope.launch {
-                            try {
-                                liveResults = SongVideos.liveForSong(song)
-                            } catch (error: Exception) {
-                                Timber.tag("VideoArt").w(error, "Could not load Live alternatives for ${song.id}")
-                                liveResults = emptyList()
-                            } finally {
-                                liveLoading = false
-                            }
-                        }
-                    }
-                },
-            ) {
-                Text("Live", color = if (isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
-            }
-        }
-
-        if (findingVideo || resolvingAudioVideo) {
-            Text(
-                text = if (findingVideo) "Mencari video…" else "Menyiapkan video…",
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        } else if (videoLookupMessage != null && !videoMode) {
-            Text(
-                text = videoLookupMessage.orEmpty(),
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-
-        if (showLivePicker) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth(0.78f)
-                    .background(Color.Black.copy(alpha = 0.82f))
-                    .padding(8.dp),
-            ) {
-                Text("Pertunjukan langsung", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                when {
-                    liveLoading -> Text("Mencari video…", color = Color.White)
-                    liveResults.isEmpty() -> Text("Belum ada hasil yang cocok.", color = Color.White)
-                    else -> liveResults.take(5).forEach { candidate ->
-                        TextButton(
-                            onClick = {
-                                selectedLive = candidate
-                                videoMode = true
-                                showLivePicker = false
-                            },
-                        ) {
-                            Text(candidate.title, color = Color.White, maxLines = 2)
-                        }
-                    }
-                }
-            }
+            modeControls()
+            artworkOverlay?.invoke(this)
         }
     }
 }
