@@ -160,8 +160,13 @@ private object SongVideos {
         // A video song is already the requested picture. For Classic Video mode, also require
         // a single muxed stream so the video's own audio can be played by the service player.
         if (song.isVideoSong) {
-            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
-            val playbackUrl = if (requireAudioVideo) YTPlayerUtils.videoWithAudioStreamUrl(song.id, maxHeight) else null
+            val playbackUrl =
+                if (requireAudioVideo) {
+                    YTPlayerUtils.videoWithAudioStreamUrl(song.id, maxHeight) ?: return null
+                } else {
+                    null
+                }
+            val url = playbackUrl ?: YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
             return SongVideo(song.id, url, synced = true, playbackUrl = playbackUrl)
         }
 
@@ -199,9 +204,15 @@ private object SongVideos {
         // The same cut as the song follows it in step; a different cut — a longer opening, a
         // shorter edit — runs on its own.
         val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
-        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
         val playbackUrl =
-            if (requireAudioVideo) YTPlayerUtils.videoWithAudioStreamUrl(pick.videoId, maxHeight) else null
+            if (requireAudioVideo) {
+                YTPlayerUtils.videoWithAudioStreamUrl(pick.videoId, maxHeight) ?: return null
+            } else {
+                null
+            }
+        // Classic playback needs the muxed A/V URL itself. The older Video design still asks
+        // for the separate video-only URL and keeps its muted companion-player behavior.
+        val url = playbackUrl ?: YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
@@ -422,7 +433,7 @@ fun MainPlayerVideoSurface(
     var firstFrame by remember(player, song?.id) { mutableStateOf(false) }
     var videoSize by remember(player, song?.id) { mutableStateOf<VideoSize?>(null) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, song?.id) {
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
