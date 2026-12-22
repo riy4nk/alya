@@ -236,8 +236,10 @@ private object SongVideos {
             return SongVideo(song.id, url, synced = true)
         }
 
-        // Otherwise require the artist's official music video. Fan uploads, live shows and lyric
-        // videos are not safe matches for the canonical Song / Video switch.
+        // Otherwise resolve the official music-video alternative for this song. YouTube Music
+        // marks its own OMV rows explicitly; if those rows are absent, the finder may return a
+        // strongly verified artist-channel result (for example an official VEVO upload). Live
+        // performances and lyric uploads are filtered separately and are never used here.
         if (song.title.isBlank()) return null
         val length = song.duration.coerceAtLeast(0)
         val found =
@@ -270,7 +272,7 @@ private object SongVideos {
         // transitions, or a different edit. Do not require a near-identical duration: trust
         // the YouTube Music Official Music Video classification plus artist/title matching.
         // Still reject lyric uploads and generic third-party results.
-        if (pick.source != VideoArtSource.OFFICIAL) {
+        if (pick.source !in setOf(VideoArtSource.OFFICIAL, VideoArtSource.SCORED)) {
             Timber.tag("VideoArt").d("rejecting non-official video for ${song.id}: ${pick.source}")
             return null
         }
