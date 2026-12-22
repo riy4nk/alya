@@ -191,8 +191,6 @@ import com.alya.music.constants.HideStatusBarOnFullscreenKey
 import com.alya.music.constants.KeepScreenOn
 import com.alya.music.constants.PlayerBackgroundStyle
 import com.alya.music.constants.PlayerBackgroundStyleKey
-import com.alya.music.constants.VideoOnMobileAskedKey
-import com.alya.music.constants.VideoOnMobileKey
 import com.alya.music.constants.PlayerButtonsStyle
 import com.alya.music.constants.PlayerButtonsStyleKey
 import com.alya.music.constants.PlayerHorizontalPadding
