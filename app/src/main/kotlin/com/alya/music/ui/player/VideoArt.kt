@@ -108,11 +108,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The video that goes behind a song in the Video player.
- *
- * [synced] when it follows the song second by second: the song is the video itself, or the
- * official video is the same length. Otherwise it is a different cut — a longer opening, a
- * shorter edit — and it runs on its own as a moving picture for the song.
+ * A playable official video paired with its muxed audio/video stream.
+ * Switching to it pauses the queue song; returning to Song restores the saved position.
  */
 data class SongVideo(
     val videoId: String,
@@ -234,9 +231,8 @@ private object SongVideos {
             return SongVideo(song.id, url, synced = true)
         }
 
-        // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
-        // the song's picture. YouTube Music's official videos first, then everyday YouTube, then
-        // the artist's own lyric video as a last resort (VideoArtFinder has the rules).
+        // Otherwise require the artist's official music video. Fan uploads, live shows and lyric
+        // videos are not safe matches for the canonical Song / Video switch.
         if (song.title.isBlank()) return null
         val length = song.duration.coerceAtLeast(0)
         val found =
@@ -570,7 +566,7 @@ fun VideoStage(
                     }
                     if (liveResults.isNotEmpty()) {
                         TextButton(
-                            enabled = videoAllowed && canUseVideo,
+                            enabled = canUseVideo,
                             onClick = {
                                 if (!videoAllowed) {
                                     showMobileDataDialog = true
