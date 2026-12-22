@@ -192,6 +192,7 @@ private object SongVideos {
                     title = song.title,
                     artists = VideoArtText.splitArtists(song.artists.map { it.name }),
                     length = length,
+                    album = song.album?.title,
                 ),
                 // No answer from YouTube Music may only mean the connection dropped: that is "no
                 // video" for now, and asked again soon.
