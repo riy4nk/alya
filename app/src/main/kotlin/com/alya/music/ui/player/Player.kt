@@ -486,7 +486,7 @@ fun BottomSheetPlayer(
         mutableStateOf(if (isLive) ClassicPlaybackMode.LIVE else ClassicPlaybackMode.MUSIC)
     }
     val classicSongVideo =
-        if (playerDesign == PlayerDesign.CLASSIC && !isLive) {
+        if (playerDesign == PlayerDesign.CLASSIC && !isLive && mediaMetadata?.isEpisode != true) {
             rememberSongVideo(mediaMetadata, requireAudioVideo = true)
         } else {
             null
@@ -496,6 +496,7 @@ fun BottomSheetPlayer(
         listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
     val canPlayClassicVideo =
         !isLive &&
+            mediaMetadata?.isEpisode != true &&
             !isCasting &&
             !isListenTogetherGuest &&
             !isInListenTogetherRoom &&
@@ -550,7 +551,9 @@ fun BottomSheetPlayer(
                 val streamUrl = classicSongVideo?.playbackUrl
                 if (canPlayClassicVideo && !streamUrl.isNullOrBlank()) {
                     val musicPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    val musicDuration = playerConnection.player.duration
+                    val musicDuration =
+                        playerConnection.player.duration.takeIf { it > 0L }
+                            ?: (mediaMetadata?.duration?.toLong() ?: 0L) * 1000L
                     val videoDuration = (classicSongVideo?.durationSeconds?.toLong() ?: 0L) * 1000L
                     val videoPosition =
                         if (classicSongVideo?.synced == true || musicDuration <= 0L || videoDuration <= 0L) {
