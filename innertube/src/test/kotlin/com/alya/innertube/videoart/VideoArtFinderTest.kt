@@ -33,7 +33,7 @@ class VideoArtFinderTest {
         assertEquals("gdZLi9oWNZg", pick.videoId)
         assertEquals(VideoArtSource.OFFICIAL, pick.source)
         assertEquals(7.1, pick.score!!, 0.05)
-        assertEquals(listOf("Dynamite BTS"), asked.music)
+        assertEquals(listOf("Dynamite BTS", "Dynamite"), asked.music)
         // A real official video ends the search: everyday YouTube is not asked.
         assertTrue(asked.web.isEmpty())
     }
@@ -67,7 +67,7 @@ class VideoArtFinderTest {
             }
 
         assertNull(result.pick)
-        assertEquals(listOf("Dynamite BTS"), asked.music)
+        assertEquals(listOf("Dynamite BTS", "Dynamite"), asked.music)
         assertTrue("official-only mode must not search ordinary YouTube", asked.web.isEmpty())
     }
 
@@ -93,7 +93,7 @@ class VideoArtFinderTest {
         assertEquals(VideoArtSource.SCORED, pick.source)
         assertEquals("Adele", pick.channel)
         assertEquals(16.1, pick.score!!, 0.05)
-        assertEquals(listOf("Rolling in the Deep Adele"), asked.web)
+        assertEquals(listOf("Rolling in the Deep Adele", "Rolling in the Deep"), asked.web)
     }
 
     @Test
@@ -118,7 +118,7 @@ class VideoArtFinderTest {
         // The same title re-uploaded by an unverified channel comes first in search, and is turned down.
         assertEquals("UEvOsQBu1jY", sample.web.first().videoId)
         // Searched by the song's name without (From "Bhediya").
-        assertEquals(listOf("Apna Bana Le Arijit Singh"), asked.web)
+        assertEquals(listOf("Apna Bana Le Arijit Singh", "Apna Bana Le"), asked.web)
         assertEquals(listOf("Apna Bana Le (From \"Bhediya\") Arijit Singh"), asked.music)
     }
 
@@ -133,8 +133,8 @@ class VideoArtFinderTest {
         val pick = find(sample, asked).pick!!
         assertEquals("bJNLrJ7MUzM", pick.videoId)
         assertEquals(VideoArtSource.LYRIC, pick.source)
-        // The lyric video was only a fallback: everyday YouTube was asked first.
-        assertEquals(1, asked.web.size)
+        // Search includes artist-qualified and title-only variants.
+        assertEquals(2, asked.web.size)
     }
 
     @Test
@@ -149,7 +149,7 @@ class VideoArtFinderTest {
     }
 
     @Test
-    fun scoredVideosMustBeTrustedNamedAndNearTheSongsLength() {
+    fun scoredVideosMayHaveDifferentDurationsButMustBeTrustedAndMatched() {
         val song = VideoArtSong("Song", listOf("Artist"), 200)
         fun row(id: String, title: String, channel: String, verified: Boolean = true, length: Int = 200) =
             WebVideoRow(id, title, channel, artistBadge = false, verified = verified, views = 1_000_000_000L, length = length)
@@ -160,16 +160,19 @@ class VideoArtFinderTest {
                 listOf(
                     row("unverified1", "Artist - Song (Official Video)", "Uploads", verified = false),
                     row("nobodynamed", "Song (Official Video)", "Label"),
-                    row("toolong0001", "Artist - Song (Official Video)", "Label", length = 641),
-                    row("tooshort001", "Artist - Song (Official Video)", "Label", length = 59),
                 ),
             )
         assertNull(result.pick)
-        assertEquals(4, result.notes.size)
+        assertEquals(2, result.notes.size)
         assertTrue(result.notes[0].endsWith("(unverified Uploads)"))
         assertTrue(result.notes[1].endsWith("(no artist)"))
-        assertTrue(result.notes[2].endsWith("(length 641)"))
-        assertTrue(result.notes[3].endsWith("(length 59)"))
+
+        // A long official video is still eligible; runtime is not a song-identity test.
+        val longer = VideoArtFinder.pickScored(
+            song,
+            listOf(row("longvideo01", "Artist - Song (Official Video)", "Artist", length = 641)),
+        )
+        assertEquals("longvideo01", longer.pick?.videoId)
 
         // A Vevo channel counts as trusted without a tick.
         val vevo = VideoArtFinder.pickScored(song, listOf(row("vevo0000001", "Artist - Song", "ArtistVEVO", verified = false)))
