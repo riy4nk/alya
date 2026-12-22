@@ -480,7 +480,15 @@ class MusicService :
         streamUrl: String,
         positionMs: Long,
     ): Boolean {
-        if (!::player.isInitialized || streamUrl.isBlank() || !videoModeAllowedState.value) return false
+        if (
+            !::player.isInitialized ||
+                streamUrl.isBlank() ||
+                !videoModeAllowedState.value ||
+                crossfadeEnabled ||
+                isCrossfading ||
+                castConnectionHandler?.isCasting?.value == true ||
+                listenTogetherManager.roomState.value != null
+        ) return false
         val currentItem = player.currentMediaItem ?: return false
         val index = player.currentMediaItemIndex
         if (index == C.INDEX_UNSET || currentItem.mediaId != expectedMediaId) return false
