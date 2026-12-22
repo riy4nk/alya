@@ -460,6 +460,108 @@ class MusicService :
 
     lateinit var player: ExoPlayer
         private set
+
+    private data class VideoPlaybackRestore(
+        val mediaId: String,
+        val videoUri: String,
+        val originalMediaItem: MediaItem,
+    )
+
+    private var videoPlaybackRestore: VideoPlaybackRestore? = null
+    private val videoPlaybackActiveState = MutableStateFlow(false)
+    val isVideoPlaybackActive = videoPlaybackActiveState.asStateFlow()
+
+    /**
+     * Temporarily replaces only the active queue item's stream with a muxed video+audio URL.
+     * The original MediaItem is retained so Music mode can restore the normal audio stream
+     * without rebuilding the queue or changing its metadata.
+     */
+    fun playVideoForCurrentSong(
+        streamUrl: String,
+        positionMs: Long,
+    ): Boolean {
+        if (!::player.isInitialized || streamUrl.isBlank()) return false
+        val currentItem = player.currentMediaItem ?: return false
+        val index = player.currentMediaItemIndex
+        if (index == C.INDEX_UNSET) return false
+
+        val active = videoPlaybackRestore
+        if (active != null && active.mediaId != currentItem.mediaId) {
+            restoreVideoPlayback(positionMs = 0L, restorePosition = false)
+        }
+
+        if (videoPlaybackRestore == null) {
+            videoPlaybackRestore =
+                VideoPlaybackRestore(
+                    mediaId = currentItem.mediaId,
+                    videoUri = streamUrl,
+                    originalMediaItem = currentItem,
+                )
+        }
+
+        val original = videoPlaybackRestore ?: return false
+        val videoItem =
+            currentItem.buildUpon()
+                .setUri(streamUrl.toUri())
+                .setMimeType(null)
+                // The video URL must not be cached under the song's normal audio cache key.
+                .setCustomCacheKey(null)
+                .build()
+        val wasPlaying = player.playWhenReady
+        player.replaceMediaItem(index, videoItem)
+        player.prepare()
+        player.seekTo(index, positionMs.coerceAtLeast(0L))
+        player.playWhenReady = wasPlaying
+        videoPlaybackActiveState.value = true
+        Timber.tag(TAG).i("Video mode enabled for ${original.mediaId}")
+        return true
+    }
+
+    /** Restore the original song stream at the supplied mapped position. */
+    fun restoreMusicAfterVideo(positionMs: Long): Boolean =
+        restoreVideoPlayback(
+            expectedMediaId = player.currentMediaItem?.mediaId,
+            positionMs = positionMs,
+        )
+
+    /**
+     * Restore the saved queue item. If a different song is already current, only repair the old
+     * queue entry; never seek or prepare the newly selected song.
+     */
+    private fun restoreVideoPlayback(
+        expectedMediaId: String? = null,
+        positionMs: Long = 0L,
+        restorePosition: Boolean = true,
+    ): Boolean {
+        val saved = videoPlaybackRestore ?: return false
+        if (expectedMediaId != null && saved.mediaId != expectedMediaId) return false
+        if (!::player.isInitialized) return false
+
+        val index =
+            (0 until player.mediaItemCount)
+                .firstOrNull { player.getMediaItemAt(it).mediaId == saved.mediaId }
+        if (index != null) {
+            val currentItem = player.getMediaItemAt(index)
+            val stillOurVideo =
+                currentItem.localConfiguration?.uri?.toString() == saved.videoUri
+            if (stillOurVideo) {
+                val isCurrent = player.currentMediaItemIndex == index
+                val wasPlaying = player.playWhenReady
+                player.replaceMediaItem(index, saved.originalMediaItem)
+                if (isCurrent && restorePosition) {
+                    player.prepare()
+                    player.seekTo(index, positionMs.coerceAtLeast(0L))
+                    player.playWhenReady = wasPlaying
+                }
+            }
+        }
+
+        videoPlaybackRestore = null
+        videoPlaybackActiveState.value = false
+        Timber.tag(TAG).i("Video mode disabled for ${saved.mediaId}")
+        return true
+    }
+
     private var secondaryPlayer: ExoPlayer? = null
     private var fadingPlayer: ExoPlayer? = null
     private var isCrossfading = false
@@ -3598,6 +3700,9 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        if (videoPlaybackRestore?.mediaId != mediaItem?.mediaId) {
+            restoreVideoPlayback(positionMs = 0L, restorePosition = false)
+        }
         noteDirection(reason)
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             countRepeat()
@@ -4286,6 +4391,14 @@ class MusicService :
             .tag(TAG)
             .w(error, "Player error occurred for $mediaId: errorCode=${error.errorCode}, message=${error.message}")
         reportException(error)
+
+        // A failed muxed video URL is not a failed music item. Restore the original audio
+        // stream before the generic YouTube recovery path can replace it with another audio URL.
+        if (videoPlaybackRestore?.mediaId == mediaId) {
+            restoreVideoPlayback(expectedMediaId = mediaId, positionMs = player.currentPosition)
+            Timber.tag(TAG).w("Video stream failed for $mediaId; restored the music stream")
+            return
+        }
 
         // Streams from the main client may be played without testing them first; after any
         // failure the next address it hands out is tested again, whatever the failure was.
@@ -6223,6 +6336,10 @@ class MusicService :
             audioModeChangedListener = null
         }
         castConnectionHandler?.release()
+        // Never persist a temporary, expiring video URL in the saved music queue.
+        if (videoPlaybackRestore != null) {
+            restoreVideoPlayback(positionMs = player.currentPosition)
+        }
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }
