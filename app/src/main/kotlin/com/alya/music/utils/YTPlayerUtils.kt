@@ -521,8 +521,8 @@ object YTPlayerUtils {
 
                 // Progressive MP4 must contain both H.264 video and AAC audio. A video-only
                 // adaptive format is intentionally not an acceptable fallback here.
-                val format =
-                    response.streamingData
+                fun PlayerResponse.muxedFormat() =
+                    streamingData
                         ?.formats
                         ?.filter { format ->
                             format.mimeType.startsWith("video/mp4") &&
@@ -531,7 +531,15 @@ object YTPlayerUtils {
                                 (format.height ?: 0) in 1..maxHeight &&
                                 !format.url.isNullOrBlank()
                         }?.maxByOrNull { it.height ?: 0 }
-                        ?: continue
+
+                // Some clients return a progressive format only as signatureCipher. Ask the
+                // project's NewPipe extractor to resolve those URLs before abandoning the client.
+                val resolved = if (response.muxedFormat() != null) {
+                    response
+                } else {
+                    newPipePlayer(videoId, response) ?: response
+                }
+                val format = resolved.muxedFormat() ?: continue
                 val url = format.url?.takeIf { it.isNotBlank() } ?: continue
                 Timber.tag(logTag).d("video A/V: ${format.height}p muxed MP4 from ${client.clientName}")
                 return@withContext url
