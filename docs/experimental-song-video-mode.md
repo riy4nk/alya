@@ -14,7 +14,8 @@
 ## Implemented on this branch
 
 1. A/V stream resolver accepts only progressive MP4 formats containing both H.264 video and AAC audio. Ciphered progressive URLs get a best-effort NewPipe extraction fallback; video-only adaptive streams are rejected.
-2. The Video player has a player-level Lagu / Video / Live selector in portrait and landscape layouts.
+2. The selector is visible in the default Classic player as well as the dedicated Video layout. Classic keeps Alya's thumbnail carousel as the Song-mode content; selecting Video uses that same player area for the audiovisual stream. The Live picker remains in the same player area.
+3. Video discovery is lazy: Alya searches for the official video only after Video is tapped. Song mode does not play a silent video preview or resolve a video stream in the background.
 3. The A/V player is separate from the service queue player. PlayerConnection pauses the song player before handing playback to A/V, routes in-app play/pause and seek to the active source, stops the video before queue transitions, and restores the song on return or failure.
 4. Live-performance discovery remains separate from canonical video discovery and requires title, live-word, and credited-artist matching. Live choices are only loaded after the listener opens the Live picker.
 5. Live playback does not create queue entries and returns to the original song position when closed.
