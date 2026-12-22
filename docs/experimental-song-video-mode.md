@@ -5,7 +5,7 @@
 ## Product behavior
 
 - One catalog song remains one item in search, library, and queue. A video is a playback mode, not a second track.
-- The player offers **Lagu**, **Video**, and an explicitly chosen **Live** alternative.
+- The Classic player offers **Lagu**, **Video**, and an explicitly chosen **Live** alternative. The former standalone Video layout is removed.
 - The official video starts from the current song position. Returning to Lagu restores the service song at the video position.
 - A Live alternative is a separate performance: it starts at the beginning and returning to Lagu restores the original song position.
 - Video is opt-in; it does not autoplay. Mobile-data playback continues to honor Alya's existing video-on-mobile preference.
@@ -14,11 +14,10 @@
 ## Implemented on this branch
 
 1. A/V stream resolver accepts only progressive MP4 formats containing both H.264 video and AAC audio. Ciphered progressive URLs get a best-effort NewPipe extraction fallback; video-only adaptive streams are rejected.
-2. The selector is visible in the default Classic player as well as the dedicated Video layout. Classic keeps Alya's existing thumbnail carousel as Song-mode content; selecting Video replaces that artwork area with the matched official music video. The existing song player remains the audio master; the muted video-only player follows its position, pause/play state and seeks continuously. The Live picker remains a separate opt-in alternative.
-3. Video discovery is lazy: Alya searches for the official video only after Video is tapped. Song mode does not play a silent video preview or resolve a video stream in the background.
-3. Official Song / Video mode uses the existing synchronized VideoArt player: the original song audio continues, the video is muted and follows song position, pause/play and seeks with periodic drift correction. Only official YouTube Music music-video candidates whose duration matches the song within 3 seconds are accepted; lyric uploads, scored third-party matches and differently cut videos are rejected rather than shown out of sync.
-4. Live-performance discovery remains separate from canonical video discovery and requires title, live-word, and credited-artist matching. Live choices are only loaded after the listener opens the Live picker.
-5. Live playback does not create queue entries and returns to the original song position when closed.
+2. The selector appears only in the Classic player, centered between the Now Playing header and the cover. The standalone Video layout and its gallery preview are removed. An older saved layout ID of `video` is mapped to Classic so existing installs remain compatible.
+3. Classic keeps Alya's thumbnail carousel in Song mode; selecting Video replaces only the artwork inside the same cover frame. The song player remains the audio master, while the muted video-only player follows its position, pause/play state and seeks with periodic drift correction.
+4. Video discovery is lazy: Alya searches for the official video only after Video is tapped. Song mode does not play a silent preview or resolve video streams in the background. Only official YouTube Music music-video candidates whose duration matches the song within 3 seconds are accepted; lyric uploads, third-party matches and differently cut videos are rejected rather than shown out of sync.
+5. Live-performance discovery remains separate from canonical video discovery and requires title, live-word, and credited-artist matching. Live choices are only loaded after the listener opens the Live picker. Live playback does not create queue entries.
 
 ## Known limitations before merge
 
