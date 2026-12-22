@@ -202,6 +202,7 @@ fun Thumbnail(
     isLandscape: Boolean = false,
     isListenTogetherGuest: Boolean = false,
     headerContent: @Composable () -> Unit = {},
+    reserveHeaderSpace: Boolean = false,
     artworkContent: (@Composable () -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -351,9 +352,12 @@ fun Thumbnail(
                     contentAlignment = Alignment.Center,
                     modifier = if (isLandscape) {
                         Modifier.weight(1f, false)
-                    } else {
-                        // Leave room for the header and its mode controls above the artwork.
+                    } else if (reserveHeaderSpace) {
+                        // Reserve room only for the optional Classic source switch; every other
+                        // player design retains the original artwork sizing.
                         Modifier.weight(1f).fillMaxWidth()
+                    } else {
+                        Modifier.fillMaxSize()
                     }
                 ) {
                     // Calculate dimensions once per size change, considering landscape mode
