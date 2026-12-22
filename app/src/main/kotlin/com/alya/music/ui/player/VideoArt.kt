@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -403,8 +404,11 @@ fun VideoStage(
     playerConnection: PlayerConnection,
     background: Color,
     modifier: Modifier = Modifier,
+    songContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val video = rememberSongVideo(song)
+    var video by remember(song?.id) { mutableStateOf<SongVideo?>(null) }
+    var findingVideo by remember(song?.id) { mutableStateOf(false) }
+    var videoLookupMessage by remember(song?.id) { mutableStateOf<String?>(null) }
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val videoAllowed = !onMobile || videoOnMobile
@@ -457,44 +461,45 @@ fun VideoStage(
     }
 
     Box(modifier.clipToBounds()) {
-        AsyncImage(
-            model = song?.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (!videoMode && songContent != null) {
+            songContent()
+        } else {
+            AsyncImage(
+                model = song?.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
-        when {
-            videoMode && audioVideoUrl != null && activeVideoId != null -> {
-                key(activeVideoId, audioVideoUrl) {
-                    AudibleVideo(
-                        streamUrl = audioVideoUrl!!,
-                        playerConnection = playerConnection,
-                        startAtSongPosition = !isLiveAlternative,
-                        onFailure = {
-                            videoMode = false
-                            selectedLive = null
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            !videoMode -> video?.streamUrl?.let { previewUrl ->
-                key(previewUrl) { VideoArt(video, playerConnection, Modifier.fillMaxSize()) }
+        if (videoMode && audioVideoUrl != null && activeVideoId != null) {
+            key(activeVideoId, audioVideoUrl) {
+                AudibleVideo(
+                    streamUrl = audioVideoUrl!!,
+                    playerConnection = playerConnection,
+                    startAtSongPosition = !isLiveAlternative,
+                    onFailure = {
+                        videoMode = false
+                        selectedLive = null
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        STAGE_FADE_FROM to Color.Transparent,
-                        0.85f to background.copy(alpha = 0.85f),
-                        1f to background,
+        if (videoMode) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            STAGE_FADE_FROM to Color.Transparent,
+                            0.85f to background.copy(alpha = 0.85f),
+                            1f to background,
+                        ),
                     ),
-                ),
-        )
+            )
+        }
 
         // One song stays one queue item. These choices only change the open player's source.
         Row(
@@ -512,11 +517,39 @@ fun VideoStage(
                 Text("Lagu", color = if (!videoMode) MaterialTheme.colorScheme.primary else Color.White)
             }
             TextButton(
-                enabled = video != null && videoAllowed && canUseVideo,
+                enabled = song != null && !findingVideo && videoAllowed && canUseVideo,
                 onClick = {
-                    selectedLive = null
-                    videoMode = true
-                    showLivePicker = false
+                    val requestedSong = song
+                    if (requestedSong != null) {
+                        selectedLive = null
+                        showLivePicker = false
+                        if (video != null) {
+                            videoMode = true
+                        } else {
+                            findingVideo = true
+                            videoLookupMessage = null
+                            scope.launch {
+                                video = try {
+                                    SongVideos.forSong(
+                                        requestedSong,
+                                        maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT,
+                                    )
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    Timber.tag("VideoArt").w(error, "Could not find official video for ${requestedSong.id}")
+                                    null
+                                } finally {
+                                    findingVideo = false
+                                }
+                                if (video != null) {
+                                    videoMode = true
+                                } else {
+                                    videoLookupMessage = "Video yang cocok belum ditemukan."
+                                }
+                            }
+                        }
+                    }
                 },
             ) {
                 Text("Video", color = if (videoMode && !isLiveAlternative) MaterialTheme.colorScheme.primary else Color.White)
@@ -544,9 +577,15 @@ fun VideoStage(
             }
         }
 
-        if (resolvingAudioVideo) {
+        if (findingVideo || resolvingAudioVideo) {
             Text(
-                text = "Menyiapkan video…",
+                text = if (findingVideo) "Mencari video…" else "Menyiapkan video…",
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else if (videoLookupMessage != null && !videoMode) {
+            Text(
+                text = videoLookupMessage.orEmpty(),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center),
             )
