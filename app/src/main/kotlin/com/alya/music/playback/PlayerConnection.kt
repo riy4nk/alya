@@ -284,6 +284,7 @@ class PlayerConnection(
             Timber.tag(TAG).w("playQueue called before player ready; delegating to service")
         }
         try {
+            stopAlternateVideoForQueueChange()
             service.playQueue(queue)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in playQueue")
@@ -301,6 +302,7 @@ class PlayerConnection(
             Timber.tag(TAG).w("startRadioSeamlessly called before player ready; delegating to service")
         }
         try {
+            stopAlternateVideoForQueueChange()
             service.startRadioSeamlessly()
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in startRadioSeamlessly")
@@ -397,13 +399,17 @@ class PlayerConnection(
             alternateVideoPlayer = null
             alternateVideoIsPlaying.value = null
             if (restoreSong) {
-                val position = if (alternateVideoFollowsSongPosition) {
+                val position = if (
+                    alternateVideoFollowsSongPosition &&
+                    videoPlayer.playbackState != Player.STATE_IDLE
+                ) {
                     videoPlayer.currentPosition.coerceAtLeast(0L)
                 } else {
                     alternateVideoSavedPosition
                 }
+                val resume = videoPlayer.playWhenReady && videoPlayer.playbackState != STATE_ENDED
                 player.seekTo(position)
-                player.playWhenReady = alternateVideoResumeSong
+                player.playWhenReady = resume
             }
         }.onFailure {
             Timber.tag(TAG).e(it, "Could not restore song playback after video")
