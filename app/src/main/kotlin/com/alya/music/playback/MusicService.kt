@@ -481,13 +481,25 @@ class MusicService :
         positionMs: Long,
     ): Boolean {
         if (!::player.isInitialized || streamUrl.isBlank()) return false
-        val currentItem = player.currentMediaItem ?: return false
-        val index = player.currentMediaItemIndex
+        var currentItem = player.currentMediaItem ?: return false
+        var index = player.currentMediaItemIndex
         if (index == C.INDEX_UNSET) return false
 
         val active = videoPlaybackRestore
-        if (active != null && active.mediaId != currentItem.mediaId) {
-            restoreVideoPlayback(positionMs = 0L, restorePosition = false)
+        if (active != null) {
+            val currentUri = currentItem.localConfiguration?.uri?.toString()
+            if (active.mediaId == currentItem.mediaId && currentUri == active.videoUri) return true
+
+            // A refreshed URL or a new current item must not leave the old restore token pointing
+            // at a URI which is no longer in the queue.
+            restoreVideoPlayback(
+                expectedMediaId = if (active.mediaId == currentItem.mediaId) active.mediaId else null,
+                positionMs = positionMs,
+                restorePosition = active.mediaId == currentItem.mediaId,
+            )
+            currentItem = player.currentMediaItem ?: return false
+            index = player.currentMediaItemIndex
+            if (index == C.INDEX_UNSET) return false
         }
 
         if (videoPlaybackRestore == null) {
@@ -4395,7 +4407,16 @@ class MusicService :
         // A failed muxed video URL is not a failed music item. Restore the original audio
         // stream before the generic YouTube recovery path can replace it with another audio URL.
         if (videoPlaybackRestore?.mediaId == mediaId) {
-            restoreVideoPlayback(expectedMediaId = mediaId, positionMs = player.currentPosition)
+            val videoPosition = player.currentPosition.coerceAtLeast(0L)
+            val videoDuration = player.duration
+            val songDuration = (player.currentMetadata?.duration?.toLong() ?: 0L) * 1000L
+            val mappedPosition =
+                if (videoDuration > 0L && songDuration > 0L) {
+                    (videoPosition.toDouble() / videoDuration * songDuration).toLong().coerceIn(0L, songDuration)
+                } else {
+                    videoPosition
+                }
+            restoreVideoPlayback(expectedMediaId = mediaId, positionMs = mappedPosition)
             Timber.tag(TAG).w("Video stream failed for $mediaId; restored the music stream")
             return
         }
