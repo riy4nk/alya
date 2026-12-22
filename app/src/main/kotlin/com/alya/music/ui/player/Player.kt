@@ -500,15 +500,21 @@ fun BottomSheetPlayer(
         isLive,
         isCasting,
         isInListenTogetherRoom,
+        state.isExpanded,
+        showInlineLyrics,
+        classicVideoModeAllowed,
         classicVideoCounterpart?.videoVideoId,
         isClassicVideoPlaybackActive,
     ) {
         if (
             isClassicVideoPlaybackActive &&
             (playerDesign != PlayerDesign.CLASSIC ||
+                !state.isExpanded ||
+                showInlineLyrics ||
                 isCasting ||
                 isInListenTogetherRoom ||
                 isLive ||
+                !classicVideoModeAllowed ||
                 classicVideoCounterpart?.songVideoId != mediaMetadata?.id)
         ) {
             playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
