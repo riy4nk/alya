@@ -107,7 +107,7 @@ import kotlin.math.max
  */
 data class SongVideo(
     val videoId: String,
-    val streamUrl: String,
+    val streamUrl: String?,
     val synced: Boolean,
 )
 
@@ -189,7 +189,9 @@ private object SongVideos {
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
         // A song that is itself a video already is the picture to show, and its own sound.
         if (song.isVideoSong) {
-            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
+            // Keep the video candidate even when the muted-preview URL cannot be resolved.
+            // The explicit A/V mode has its own muxed-stream resolver and may still work.
+            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight)
             return SongVideo(song.id, url, synced = true)
         }
 
@@ -226,7 +228,7 @@ private object SongVideos {
         // The same cut as the song follows it in step; a different cut — a longer opening, a
         // shorter edit — runs on its own.
         val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
-        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
+        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight)
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
@@ -477,8 +479,8 @@ fun VideoStage(
                     )
                 }
             }
-            !videoMode -> video?.let {
-                key(it.streamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+            !videoMode -> video?.streamUrl?.let { previewUrl ->
+                key(previewUrl) { VideoArt(video, playerConnection, Modifier.fillMaxSize()) }
             }
         }
 
@@ -755,7 +757,7 @@ fun VideoArt(
                     // its last frame on some phones; the player's own repeat does
                     // not.
                     if (!video.synced) repeatMode = Player.REPEAT_MODE_ONE
-                    setMediaItem(MediaItem.fromUri(video.streamUrl))
+                    setMediaItem(MediaItem.fromUri(checkNotNull(video.streamUrl)))
                 }
         }
 
