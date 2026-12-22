@@ -366,11 +366,12 @@ fun BottomSheetPlayer(
         }
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
     val isKeepScreenOn by rememberPreference(KeepScreenOn, false)
-    // Video Art keeps the screen awake whatever the setting says. Every other design is
-    // something to listen to with the phone face down; this one is something to watch,
-    // and it used to go dark mid-video unless the setting had been found and turned on.
-    val keepScreenOn = isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO)
+    // Video playback keeps the display awake even when its mode lives inside Classic rather than
+    // the separate VIDEO player layout.
+    val keepScreenOn =
+        isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO || isVideoPlaybackActive)
 
     DisposableEffect(playerBackground, playerDesign, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
@@ -491,7 +492,6 @@ fun BottomSheetPlayer(
         } else {
             null
         }
-    val isVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
     val canUseVideoPlayback by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom =
         listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
