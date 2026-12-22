@@ -532,15 +532,10 @@ object YTPlayerUtils {
                                 !format.url.isNullOrBlank()
                         }?.maxByOrNull { it.height ?: 0 }
 
-                // Some clients return a progressive format only as signatureCipher. Ask the
-                // project's NewPipe extractor to resolve those URLs before abandoning the client.
-                val resolved = if (response.muxedFormat() != null) {
-                    response
-                } else {
-                    newPipePlayer(videoId, response) ?: response
-                }
-                val format = resolved.muxedFormat() ?: continue
-                val url = format.url?.takeIf { it.isNotBlank() } ?: continue
+                val format = response.muxedFormat() ?: continue
+                // Reuse Alya's established cipher + NewPipe StreamInfo resolver. It handles
+                // direct URLs, signatureCipher, and the project's bounded NewPipe fallback.
+                val url = findUrlOrNull(format, videoId, response) ?: continue
                 Timber.tag(logTag).d("video A/V: ${format.height}p muxed MP4 from ${client.clientName}")
                 return@withContext url
             }
