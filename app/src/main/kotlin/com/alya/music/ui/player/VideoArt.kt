@@ -421,15 +421,30 @@ fun VideoStage(
     val activeVideoId = selectedLive?.videoId ?: video?.videoId
     val isLiveAlternative = selectedLive != null
 
-    LaunchedEffect(videoMode, activeVideoId, onMobile) {
+    LaunchedEffect(videoMode, activeVideoId, videoAllowed, onMobile) {
         audioVideoUrl = null
+        if (!videoAllowed) {
+            // Wi-Fi → metered transitions must stop both official and Live video when the
+            // listener has not explicitly allowed video over mobile data.
+            videoMode = false
+            selectedLive = null
+            resolvingAudioVideo = false
+            return@LaunchedEffect
+        }
         if (!videoMode || activeVideoId.isNullOrBlank()) {
             resolvingAudioVideo = false
             return@LaunchedEffect
         }
         resolvingAudioVideo = true
         val height = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT
-        audioVideoUrl = YTPlayerUtils.videoAudioStreamUrl(activeVideoId, height)
+        audioVideoUrl = try {
+            YTPlayerUtils.videoAudioStreamUrl(activeVideoId, height)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.tag("VideoArt").w(error, "Could not resolve A/V stream for $activeVideoId")
+            null
+        }
         resolvingAudioVideo = false
         if (audioVideoUrl == null) {
             // A video-only stream is not enough: keep the working song player audible.
@@ -511,8 +526,14 @@ fun VideoStage(
                     if (!showLivePicker && !liveLoading && liveResults.isEmpty() && song != null) {
                         liveLoading = true
                         scope.launch {
-                            liveResults = SongVideos.liveForSong(song)
-                            liveLoading = false
+                            try {
+                                liveResults = SongVideos.liveForSong(song)
+                            } catch (error: Exception) {
+                                Timber.tag("VideoArt").w(error, "Could not load Live alternatives for ${song.id}")
+                                liveResults = emptyList()
+                            } finally {
+                                liveLoading = false
+                            }
                         }
                     }
                 },
