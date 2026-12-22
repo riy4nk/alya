@@ -119,7 +119,7 @@ object VideoArtFinder {
         }
         val scored = pickScored(song, webRows.values.toList())
         if (scored.pick != null) return scored
-        if (official != null) return VideoArtResult(official)
+        if (!officialOnly && official != null) return VideoArtResult(official)
         return VideoArtResult(null, scored.notes.take(6))
     }
 
