@@ -545,7 +545,7 @@ class MusicService :
         }
     }
 
-    /** Return to the original audio item without changing its queue identity or sync timestamp. */
+    /** Return to the original Music item without changing its queue identity. */
     fun restoreMusicAfterVideo(positionMs: Long): Boolean =
         restoreVideoPlayback(positionMs = positionMs)
 
@@ -4421,8 +4421,9 @@ class MusicService :
         val failedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         val temporaryVideo = videoPlaybackRestore
         if (temporaryVideo != null && failedUri == temporaryVideo.videoUri) {
-            // A counterpart stream failing must not trigger YouTube's normal music-stream retry
-            // against a temporary video URI. Restore the original song at the same timestamp.
+            // A video stream failing must not trigger YouTube's normal music-stream retry
+            // against a temporary video URI. The original song may have a different length,
+            // so restore it from the beginning rather than reusing the video's timestamp.
             Timber.tag(TAG).w(error, "Counterpart video failed for ${temporaryVideo.mediaId}; restoring Music")
             restoreMusicAfterVideo(0L)
             return
