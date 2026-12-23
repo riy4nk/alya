@@ -217,60 +217,69 @@ fun ClassicCounterpartVideoSurface(
                     },
         )
 
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                TextButton(
-                    onClick = { qualityMenuExpanded = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                ) {
-                    Text(quality.label)
-                }
-                DropdownMenu(
-                    expanded = qualityMenuExpanded,
-                    onDismissRequest = { qualityMenuExpanded = false },
-                ) {
-                    ClassicVideoQuality.values().forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.label) },
-                            onClick = {
-                                qualityMenuExpanded = false
-                                if (option != quality) onQualityChange(option)
-                            },
-                        )
-                    }
+
+    }
+}
+
+/** Visible controls are placed in the player header, outside the TextureView surface. */
+@Composable
+fun ClassicVideoSettingsControls(
+    quality: ClassicVideoQuality,
+    onQualityChange: (ClassicVideoQuality) -> Unit,
+    scaling: ClassicVideoScaling,
+    onScalingChange: (ClassicVideoScaling) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var qualityMenuExpanded by remember { mutableStateOf(false) }
+    var scalingMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            TextButton(
+                onClick = { qualityMenuExpanded = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+            ) { Text(quality.label) }
+            DropdownMenu(
+                expanded = qualityMenuExpanded,
+                onDismissRequest = { qualityMenuExpanded = false },
+            ) {
+                ClassicVideoQuality.values().forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            qualityMenuExpanded = false
+                            if (option != quality) onQualityChange(option)
+                        },
+                    )
                 }
             }
-            Box {
-                TextButton(
-                    onClick = { scalingMenuExpanded = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                ) {
-                    Text(scaling.label)
-                }
-                DropdownMenu(
-                    expanded = scalingMenuExpanded,
-                    onDismissRequest = { scalingMenuExpanded = false },
-                ) {
-                    ClassicVideoScaling.values().forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.label) },
-                            onClick = {
-                                scalingMenuExpanded = false
-                                if (option != scaling) onScalingChange(option)
-                            },
-                        )
-                    }
+        }
+        Box {
+            TextButton(
+                onClick = { scalingMenuExpanded = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+            ) { Text(scaling.label) }
+            DropdownMenu(
+                expanded = scalingMenuExpanded,
+                onDismissRequest = { scalingMenuExpanded = false },
+            ) {
+                ClassicVideoScaling.values().forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            scalingMenuExpanded = false
+                            if (option != scaling) onScalingChange(option)
+                        },
+                    )
                 }
             }
         }
     }
 }
+
