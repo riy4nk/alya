@@ -1794,4 +1794,26 @@
         <item quantity="many">Téléchargement de %1$d titres</item>
         <item quantity="other">Téléchargement de %1$d titres</item>
     </plurals>
+
+    <string name="ignore_audio_focus">Ignorer la priorité audio</string>
+    <string name="ignore_audio_focus_description">Continuer à lire la musique sans la mettre en pause ni réduire son volume pendant les appels vocaux (par exemple sur Snapchat ou Discord) ou lorsque d’autres applications sont utilisées.</string>
+    <string name="wrapped_hide_confirm_title">Masquer Wrapped pour cette année ?</string>
+    <string name="wrapped_hide_confirm_body">La carte Wrapped disparaîtra de l’accueil jusqu’en décembre prochain. Vous pourrez la réafficher dans Paramètres › Contenu › Afficher la carte Wrapped.</string>
+    <string name="wrapped_hide_confirm_yes">Masquer</string>
+    <string name="lyric_range_estimated">Ces paroles ne sont pas synchronisées : les lignes sont réparties sur toute la chanson. Déplacez le passage jusqu’à ce que les mots correspondent au chant.</string>
+    <string name="remove_from_playlist_failed">Impossible de retirer l’élément de la playlist. Vérifiez votre connexion et réessayez.</string>
+    <string-array name="year_video_verbs">
+        <item>Faire tourner les platines</item>
+        <item>Faire le mix</item>
+        <item>Suivre le rythme</item>
+        <item>Accorder</item>
+        <item>Superposer les pistes</item>
+        <item>Caler les rythmes</item>
+        <item>Peaufiner</item>
+        <item>Remixer</item>
+        <item>Fredonner</item>
+        <item>Poser le disque</item>
+        <item>Monter le son</item>
+        <item>Ajouter une touche d’éclat</item>
+    </string-array>
 </resources>
