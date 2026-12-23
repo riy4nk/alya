@@ -565,6 +565,7 @@ object YTPlayerUtils {
                                 "mp4a" in candidate.mimeType &&
                                 candidate.audioQuality != null &&
                                 (candidate.audioChannels ?: 0) > 0 &&
+                                candidate.audioTrack?.isAutoDubbed != true &&
                                 !candidate.url.isNullOrBlank()
                         }
                 val format =
