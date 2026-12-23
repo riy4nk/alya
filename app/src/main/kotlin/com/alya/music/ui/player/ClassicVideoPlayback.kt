@@ -154,8 +154,8 @@ fun ClassicCounterpartVideoSurface(
         val aspectRatio =
             size?.let { it.width * it.pixelWidthHeightRatio / it.height.toFloat() }
                 ?.takeIf { it.isFinite() && it > 0f }
-        val containerWidth = with(density) { constraints.maxWidth.toDp() }
-        val containerHeight = with(density) { constraints.maxHeight.toDp() }
+        val containerWidthDp = with(density) { constraints.maxWidth.toDp() }
+        val containerHeightDp = with(density) { constraints.maxHeight.toDp() }
         val containerAspect =
             if (constraints.maxHeight > 0) {
                 constraints.maxWidth.toFloat() / constraints.maxHeight.toFloat()
@@ -165,18 +165,18 @@ fun ClassicCounterpartVideoSurface(
 
         val viewWidth =
             when {
-                aspectRatio == null -> containerWidth
-                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidth
-                scaling == ClassicVideoScaling.FIT -> containerHeight * aspectRatio
+                aspectRatio == null -> containerWidthDp
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidthDp
+                scaling == ClassicVideoScaling.FIT -> containerHeightDp * aspectRatio
                 aspectRatio >= containerAspect -> containerHeight * aspectRatio
-                else -> containerWidth
+                else -> containerWidthDp
             }
         val viewHeight =
             when {
-                aspectRatio == null -> containerHeight
-                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidth / aspectRatio
-                scaling == ClassicVideoScaling.FIT -> containerHeight
-                aspectRatio >= containerAspect -> containerHeight
+                aspectRatio == null -> containerHeightDp
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidthDp / aspectRatio
+                scaling == ClassicVideoScaling.FIT -> containerHeightDp
+                aspectRatio >= containerAspect -> containerHeightDp
                 else -> containerWidth / aspectRatio
             }
         val baseWidthPx = with(density) { viewWidth.toPx() }
@@ -234,7 +234,7 @@ fun ClassicCounterpartVideoSurface(
                 onQualityChange = onQualityChange,
                 scaling = scaling,
                 onScalingChange = onScalingChange,
-                containerHeight = containerHeight,
+                containerHeight = 720,
                 modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
             )
         }
