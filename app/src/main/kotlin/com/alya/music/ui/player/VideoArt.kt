@@ -479,7 +479,6 @@ fun VideoArt(
             onQualityChange = { quality = it },
             scaling = scaling,
             onScalingChange = { scaling = it },
-            maxHeight = video.maxHeight,
             modifier = modifier,
         )
     }
