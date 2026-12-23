@@ -116,6 +116,7 @@ fun CachePlaylistScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val cachedSongs by viewModel.cachedSongs.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && cachedSongs.any { it.song.id == mediaMetadata?.id }
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         SongSortTypeKey,
@@ -563,12 +564,16 @@ private fun CachePlaylistHeader(
             // Play Button - Larger primary circular button
             Surface(
                 onClick = {
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = context.getString(R.string.cached_playlist),
-                            items = songs.map { it.toMediaItem() },
+                    if (isCurrentPlaylistPlaying) {
+                        playerConnection.pause()
+                    } else {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = context.getString(R.string.cached_playlist),
+                                items = songs.map { it.toMediaItem() },
+                            )
                         )
-                    )
+                    }
                 },
                 color = MaterialTheme.colorScheme.primary,
                 shape = androidx.compose.foundation.shape.CircleShape,
@@ -579,8 +584,8 @@ private fun CachePlaylistHeader(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
+                        painter = painterResource(if (isCurrentPlaylistPlaying) R.drawable.pause else R.drawable.play),
+                        contentDescription = stringResource(if (isCurrentPlaylistPlaying) R.string.pause else R.string.play),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(32.dp)
                     )
