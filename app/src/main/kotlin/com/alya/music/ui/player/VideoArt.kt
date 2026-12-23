@@ -103,6 +103,7 @@ data class SongVideo(
     val videoId: String,
     val streamUrl: String,
     val synced: Boolean,
+    val maxHeight: Int,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -157,8 +158,8 @@ private object SongVideos {
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
         // A song that is itself a video already is the picture to show, and its own sound.
         if (song.isVideoSong) {
-            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
-            return SongVideo(song.id, url, synced = true)
+            val url = YTPlayerUtils.videoWithAudioStreamUrl(song.id, maxHeight = maxHeight) ?: return null
+            return SongVideo(song.id, url, synced = true, maxHeight = maxHeight)
         }
 
         // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
@@ -194,12 +195,12 @@ private object SongVideos {
         // The same cut as the song follows it in step; a different cut — a longer opening, a
         // shorter edit — runs on its own.
         val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
-        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
+        val url = YTPlayerUtils.videoWithAudioStreamUrl(pick.videoId, maxHeight = maxHeight) ?: return null
         Timber.tag("VideoArt").d(
             "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
                 "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
         )
-        return SongVideo(pick.videoId, url, synced = synced)
+        return SongVideo(pick.videoId, url, synced = synced, maxHeight = maxHeight)
     }
 }
 
@@ -407,6 +408,12 @@ private const val STAGE_FADE_FROM = 0.5f
  * Otherwise it starts about as far in as the song is, past the opening titles, and goes round
  * again for as long as the song plays.
  */
+/**
+ * Plays the selected cover video through the service's main player.
+ *
+ * The selected YouTube resource must contain both its own video and audio tracks. No silent
+ * second player is created, so a moving cover can never be paired with the Music song's audio.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoArt(
@@ -414,239 +421,73 @@ fun VideoArt(
     playerConnection: PlayerConnection,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    val inSight = lifecycle.isAtLeast(Lifecycle.State.STARTED)
-    // A video in step draws the song's own moment first, so a paused song shows it too; one on
-    // its own may be on a black opening frame until it has started playing.
-    var firstFrame by remember { mutableStateOf(false) }
-    var hasPlayed by remember { mutableStateOf(false) }
-    val onFrame = firstFrame && (video.synced || hasPlayed)
-    var videoSize by remember { mutableStateOf<VideoSize?>(null) }
-    var surface by remember { mutableStateOf<TextureView?>(null) }
-    var bands by remember { mutableFloatStateOf(0f) }
-    var bandsLooked by remember { mutableStateOf(false) }
-    // A picture that will not play is simply not shown; the artwork is already behind it. A
-    // connection that came and went gets another go first — giving up for the rest of the song
-    // over one dropped moment is how a video "sometimes does not load".
-    var stumbles by remember { mutableIntStateOf(0) }
-    val failed = stumbles > VIDEO_TRIES
-    // Bands would flash at the top before the picture is brought in past them, so it waits for
-    // the first look at them.
-    val shown = onFrame && bandsLooked && !failed
+    var quality by remember(video.videoId) { mutableStateOf(ClassicVideoQuality.AUTO) }
+    var scaling by remember(video.videoId) { mutableStateOf(ClassicVideoScaling.FIT) }
+    val currentMediaId = playerConnection.player.currentMediaItem?.mediaId
+    var startedForVideo by remember(video.videoId, currentMediaId) { mutableStateOf(false) }
+    val serviceVideoActive by playerConnection.service.isVideoPlaybackActive.collectAsState()
 
-    /**
-     * How much music is in hand, in milliseconds. Read only where the song's player may be read —
-     * on the main thread.
-     */
-    val songSpare = {
-        val song = playerConnection.player
-        when {
-            song.playbackState == Player.STATE_BUFFERING -> 0L
-            // Loaded to its last second, the song needs nothing more from the connection. Counted
-            // as short instead, every song's last 45 seconds stopped the picture dead: there is
-            // never 45 seconds in hand when fewer than 45 are left.
-            song.duration != C.TIME_UNSET && song.bufferedPosition >= song.duration - SONG_END_SLACK_MS -> Long.MAX_VALUE
-            else -> song.bufferedPosition - song.currentPosition
-        }
-    }
-
-    /**
-     * The same figure, written down for the picture's load control to read.
-     *
-     * That control is asked on the player's own thread, and the song's player may only be touched
-     * on the main one — asking it there threw on every decision, which the picture then took for
-     * a fault of its own. This is kept up to date from the loop below, which runs where it may.
-     */
-    val songSpareNow = remember { AtomicLong(Long.MAX_VALUE) }
-
-    val player =
-        remember {
-            val http = OkHttpClient.Builder().proxy(YouTube.proxy).build()
-            ExoPlayer
-                .Builder(context)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
-                // The picture holds seconds, not minutes, and fetches nothing at all while the
-                // song is short of music. Telling it merely to stop playing was not enough: a
-                // paused player keeps filling its buffer, so it went on taking the line the song
-                // needed and the song stopped anyway.
-                .setLoadControl(PictureBuffer { songSpareNow.get() < SONG_SAFETY_MS })
-                .build()
-                .apply {
-                    volume = 0f
-                    // A video that is a different cut of the song — shorter, as a
-                    // rule — goes round again when it ends. Seeking it back from
-                    // the ended state, as the loop below did, left it standing on
-                    // its last frame on some phones; the player's own repeat does
-                    // not.
-                    if (!video.synced) repeatMode = Player.REPEAT_MODE_ONE
-                    setMediaItem(MediaItem.fromUri(video.streamUrl))
-                }
-        }
-
-    // One more go after a stumble, once the song is comfortable again.
-    LaunchedEffect(stumbles) {
-        if (stumbles in 1..VIDEO_TRIES) {
-            delay(VIDEO_RETRY_MS)
-            if (songSpare() >= SONG_READY_MS) player.prepare()
-        }
-    }
-
-    // Nothing is fetched for the picture until the song is comfortable. Starting both at once is
-    // what emptied the song's buffer in the first seconds, when it can least afford it.
-    var started by remember { mutableStateOf(false) }
-    LaunchedEffect(player) {
-        while (!started) {
-            if (songSpare() >= SONG_READY_MS) {
-                player.prepare()
-                started = true
+    LaunchedEffect(video.videoId, currentMediaId, quality) {
+        val expectedMediaId = currentMediaId ?: return@LaunchedEffect
+        // The first Music → Video change always begins at 00:00. A quality change on the same
+        // video keeps its current position instead of restarting the viewer's progress.
+        val positionMs =
+            if (startedForVideo) {
+                playerConnection.player.currentPosition.coerceAtLeast(0L)
             } else {
-                delay(1000)
+                0L
             }
+
+        val streamUrl =
+            if (quality == ClassicVideoQuality.AUTO) {
+                video.streamUrl
+            } else {
+                withContext(Dispatchers.IO) {
+                    YTPlayerUtils.videoWithAudioStreamUrl(
+                        videoId = video.videoId,
+                        maxHeight = video.maxHeight,
+                        targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
+                    )
+                }
+            }
+
+        if (streamUrl.isNullOrBlank()) {
+            Timber.tag("VideoArt").w("No muxed audio/video stream for ${video.videoId}; keeping Music artwork")
+            return@LaunchedEffect
+        }
+
+        val started =
+            playerConnection.service.playVideoForCurrentSong(
+                expectedMediaId = expectedMediaId,
+                streamUrl = streamUrl,
+                positionMs = positionMs,
+            )
+        if (started) {
+            startedForVideo = true
+        } else {
+            Timber.tag("VideoArt").w("Could not start the selected video for $expectedMediaId")
         }
     }
 
-    DisposableEffect(player) {
-        val listener =
-            object : Player.Listener {
-                override fun onRenderedFirstFrame() {
-                    firstFrame = true
-                }
-
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) hasPlayed = true
-                }
-
-                override fun onVideoSizeChanged(size: VideoSize) {
-                    if (size.width > 0 && size.height > 0) videoSize = size
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    // Decoration: nobody is told either way, the artwork is already behind it and
-                    // the song is untouched.
-                    stumbles++
-                    Timber.tag("VideoArt").d("video stumbled (${error.errorCodeName}), that is $stumbles")
-                }
-            }
-        player.addListener(listener)
+    // Leaving the Video design returns to the original Music item from its beginning. The service
+    // restores the untouched queue item, so queue metadata and the song identity remain intact.
+    DisposableEffect(playerConnection, video.videoId, currentMediaId) {
         onDispose {
-            player.removeListener(listener)
-            player.release()
+            if (playerConnection.service.isVideoPlaybackActive.value) {
+                playerConnection.service.restoreMusicAfterVideo(0L)
+            }
         }
     }
 
-    // Follow the song: play when it plays, and stay on its second. A jump in the video takes a
-    // moment to load while the song carries on, so it aims a little ahead, learning from each jump
-    // how far; small differences are made up by running the picture slightly faster or slower,
-    // which nobody notices without the sound.
-    LaunchedEffect(player, inSight) {
-        val song = playerConnection.player
-        var lead = 800L
-        var justJumped = false
-        var placed = video.synced
-        if (video.synced) player.seekTo(song.currentPosition + lead)
-        while (isActive) {
-            // The song comes first. While it is still filling — or has little in hand — the
-            // picture stops, so the whole of the connection goes to the music. A listener whose
-            // song stops has lost the thing they came for; a picture that pauses is nothing.
-            val songBuffer = songSpare()
-            songSpareNow.set(songBuffer)
-            val songIsThin = songBuffer < SONG_SAFETY_MS
-            val playing = inSight && song.isPlaying && !songIsThin
-            player.playWhenReady = playing
-            if (!video.synced) {
-                val length = player.duration
-                if (!placed && player.playbackState == Player.STATE_READY && length > 0) {
-                    val along = if (song.duration > 0) song.currentPosition.toDouble() / song.duration else 0.0
-                    player.seekTo(max((along * length).toLong(), OPENING_TITLES_MS.coerceAtMost(length / 4)))
-                    placed = true
-                } else if (player.playbackState == Player.STATE_ENDED) {
-                    // Only if the repeat above somehow let it end.
-                    player.seekTo(OPENING_TITLES_MS.coerceAtMost(length / 4))
-                    player.playWhenReady = true
-                }
-            }
-            if (video.synced && playing && player.playbackState == Player.STATE_READY) {
-                val drift = song.currentPosition - player.currentPosition
-                if (justJumped) {
-                    // Half the miss, so one slow answer does not throw the next jump far off.
-                    lead = (lead + drift / 2).coerceIn(0L, MAX_LEAD_MS)
-                    justJumped = false
-                }
-                when {
-                    abs(drift) > JUMP_BEYOND_MS -> {
-                        Timber.tag("VideoArt").d("jumping to the song, ${drift}ms off")
-                        player.setPlaybackSpeed(1f)
-                        player.seekTo(song.currentPosition + lead)
-                        justJumped = true
-                    }
-                    abs(drift) > IN_STEP_MS -> player.setPlaybackSpeed(1f + (drift / 4000f).coerceIn(-0.25f, 0.25f))
-                    else -> player.setPlaybackSpeed(1f)
-                }
-            }
-            delay(250)
-        }
-    }
-
-    // Some videos carry black bands above and below the picture — a cinema-shaped film inside a
-    // TV-shaped frame. The picture is brought in close enough to leave them outside. A few frames
-    // are looked at, apart, and the thinnest bands seen are kept, so one dark scene is not taken
-    // for bands.
-    LaunchedEffect(surface, onFrame) {
-        val view = surface ?: return@LaunchedEffect
-        if (!onFrame) return@LaunchedEffect
-        var least = 1f
-        for (wait in BAND_LOOKS_MS) {
-            delay(wait)
-            val frame = view.getBitmap(BAND_SAMPLE_WIDTH, BAND_SAMPLE_HEIGHT) ?: continue
-            val pixels = IntArray(frame.width * frame.height)
-            frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
-            val share = letterboxShare(pixels, frame.width, frame.height)
-            frame.recycle()
-            if (share != null) {
-                least = minOf(least, share)
-                bands = if (least >= MIN_BANDS) least else 0f
-            }
-            bandsLooked = true
-        }
-        bandsLooked = true
-        if (bands > 0f) Timber.tag("VideoArt").d("bands above and below: ${(bands * 100).toInt()}% each")
-    }
-    val zoom by animateFloatAsState(
-        targetValue = 1f / (1f - 2f * bands),
-        animationSpec = tween(durationMillis = 600),
-        label = "videoArtZoom",
-    )
-
-    val alpha by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 600),
-        label = "videoArt",
-    )
-
-    BoxWithConstraints(
-        modifier = modifier.clipToBounds().alpha(alpha),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Cut to fill, like the artwork: scaled until the picture inside any bands covers both
-        // sides, overflow trimmed evenly.
-        val size = videoSize
-        val drawModifier =
-            if (size == null) {
-                Modifier.requiredSize(maxWidth, maxHeight)
-            } else {
-                val aspect = size.width * size.pixelWidthHeightRatio / size.height
-                val height = max(maxWidth.value / aspect, maxHeight.value * zoom)
-                Modifier.requiredSize((height * aspect).dp, height.dp)
-            }
-        AndroidView(
-            factory = {
-                TextureView(it).also { view ->
-                    player.setVideoTextureView(view)
-                    surface = view
-                }
-            },
-            modifier = drawModifier,
+    if (startedForVideo && serviceVideoActive) {
+        ClassicCounterpartVideoSurface(
+            player = playerConnection.player,
+            resetKey = video.videoId,
+            quality = quality,
+            onQualityChange = { quality = it },
+            scaling = scaling,
+            onScalingChange = { scaling = it },
+            modifier = modifier,
         )
     }
 }
