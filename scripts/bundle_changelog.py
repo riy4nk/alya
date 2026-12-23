@@ -7,7 +7,8 @@ GitHub releases, and optionally the notes of the release being made, which is no
 GitHub yet:
 
     scripts/bundle_changelog.py                     # newest 6 published releases
-    scripts/bundle_changelog.py --next 9.19.0 notes.md
+    scripts/bundle_changelog.py --next 0.19.1 notes.md
+    scripts/bundle_changelog.py --next 0.19.1-beta notes.md --prerelease
 """
 import json
 import subprocess
@@ -50,7 +51,7 @@ def published():
         entries.append(
             {
                 "tagName": tag,
-                "versionName": tag.lstrip("v"),
+                "versionName": tag,
                 "releaseDate": (r.get("published_at") or r.get("created_at"))[:10] + "T00:00:00Z",
                 "description": readable(r.get("body")),
             }
@@ -63,11 +64,35 @@ def main():
     if "--next" in sys.argv:
         i = sys.argv.index("--next")
         version, notes = sys.argv[i + 1], readable(Path(sys.argv[i + 2]).read_text())
-        entries = [e for e in entries if e["versionName"] != version]
+        version = version.removeprefix("v").removeprefix("V")
+        tag = f"v{version}"
+        prerelease = "--prerelease" in sys.argv
+        entries = [e for e in entries if e["tagName"] != tag]
         today = datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z")
-        entries.insert(0, {"tagName": f"v{version}", "versionName": version, "releaseDate": today, "description": notes})
-    entries = entries[:KEEP]
-    ASSET.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n")
+        entries.insert(0, {
+            "tagName": tag,
+            "versionName": tag,
+            "releaseDate": today,
+            "description": notes or "Release notes are not available for this version.",
+            "isPrerelease": prerelease,
+        })
+    # Keep tags unique and validate the exact JSON that will be embedded in the APK.
+    unique = []
+    seen = set()
+    for entry in entries:
+        if entry["tagName"] not in seen:
+            unique.append(entry)
+            seen.add(entry["tagName"])
+    entries = unique[:KEEP]
+    required = ("tagName", "versionName", "releaseDate", "description")
+    for entry in entries:
+        if any(not isinstance(entry.get(key), str) or not entry[key].strip() for key in required):
+            raise ValueError(f"Invalid release note entry: {entry!r}")
+        if "isPrerelease" in entry and not isinstance(entry["isPrerelease"], bool):
+            raise ValueError(f"Invalid prerelease flag for {entry['tagName']}")
+    serialized = json.dumps(entries, ensure_ascii=False, indent=2) + "\n"
+    json.loads(serialized)
+    ASSET.write_text(serialized, encoding="utf-8")
     print("bundled:", ", ".join(e["tagName"] for e in entries))
 
 
