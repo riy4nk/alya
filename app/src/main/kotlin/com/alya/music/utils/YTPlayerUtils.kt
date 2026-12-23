@@ -574,7 +574,7 @@ object YTPlayerUtils {
                         // A requested resolution is a preference, not a reason to lose playback:
                         // choose the nearest available muxed resolution under the 720p ceiling.
                         candidates.minWithOrNull(
-                            compareBy<com.alya.innertube.models.PlayerResponse.StreamingData.Format> {
+                            compareBy<com.alya.innertube.models.response.PlayerResponse.StreamingData.Format> {
                                 kotlin.math.abs((it.height ?: 0) - targetHeight)
                             }.thenByDescending { it.height ?: 0 },
                         )
