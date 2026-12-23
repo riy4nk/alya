@@ -229,8 +229,7 @@ fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
 }
 
 /**
- * How tall a video is asked for. Well below what a phone can show: the picture rides on the same
- * connection as the song, and a taller one buys detail nobody asked for at the song's expense.
+ * Resolution ceilings for the full video cover: up to 720p on Wi-Fi and 360p on mobile data.
  */
 private const val MOBILE_HEIGHT = 360
 private const val WIFI_HEIGHT = 720
