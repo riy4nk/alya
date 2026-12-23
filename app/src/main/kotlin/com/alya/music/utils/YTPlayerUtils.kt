@@ -502,7 +502,12 @@ object YTPlayerUtils {
         maxHeight: Int = 720,
     ): String? =
         withContext(Dispatchers.IO) {
-            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
+            // Ask the high-quality clients first. The iOS Producer client is a deliberate
+            // last resort: it commonly exposes a progressive 360p MP4 (itag 18) with both
+            // picture and AAC audio, even when the other clients expose only split DASH tracks.
+            // Keeping it last preserves quality while ensuring the cover can still play on
+            // videos for which YouTube withholds a muxed stream from the higher-quality clients.
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
                 val response =
                     YouTube.player(videoId, null, client, null, null)
                         .onFailure { Timber.tag(logTag).d("video: ${client.clientName} refused: ${it.message}") }
