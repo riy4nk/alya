@@ -103,7 +103,7 @@ data class SongVideo(
     val videoId: String,
     val streamUrl: String,
     val synced: Boolean,
-    val maxHeight: Int,
+    val maxHeight: Int = 720,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
