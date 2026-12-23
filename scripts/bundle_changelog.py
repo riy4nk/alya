@@ -53,7 +53,8 @@ def published():
                 "tagName": tag,
                 "versionName": tag,
                 "releaseDate": (r.get("published_at") or r.get("created_at"))[:10] + "T00:00:00Z",
-                "description": readable(r.get("body")),
+                "description": readable(r.get("body")) or "Release notes are not available for this version.",
+                "isPrerelease": False,
             }
         )
     return entries
