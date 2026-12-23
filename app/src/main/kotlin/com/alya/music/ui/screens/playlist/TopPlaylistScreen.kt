@@ -267,6 +267,7 @@ fun TopPlaylistScreen(
                             TopPlaylistHeader(
                                 name = name,
                                 songs = songs!!,
+                                isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
                                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
@@ -528,6 +529,7 @@ fun TopPlaylistScreen(
 private fun TopPlaylistHeader(
     name: String,
     songs: List<Song>,
+    isCurrentPlaylistPlaying: Boolean,
     likeLength: Int,
     downloadState: Int,
     onShowRemoveDownloadDialog: () -> Unit,
