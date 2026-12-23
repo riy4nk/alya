@@ -438,8 +438,7 @@ fun VideoArt(
                 withContext(Dispatchers.IO) {
                     YTPlayerUtils.videoWithAudioStreamUrl(
                         videoId = video.videoId,
-                        maxHeight = video.maxHeight,
-                        targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
+                                    targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
                     )
                 }
             }
