@@ -203,21 +203,33 @@ fun ClassicCounterpartVideoSurface(
                         scaleY = zoom
                         translationX = panX
                         translationY = panY
-                    }
-                    .pointerInput(player, scaling, aspectRatio, baseWidthPx, baseHeightPx) {
-                        detectTransformGestures { _, pan, gestureZoom, _ ->
-                            // Allow zooming below the base size so users can shrink the video inside the artwork slot.
-                            val nextZoom = (zoom * gestureZoom).coerceIn(0.35f, 4f)
-                            val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
-                            val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
-                            zoom = nextZoom
-                            panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
-                            panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
-                        }
                     },
         )
 
-
+        // Transparent Compose layer receives multi-touch above the native TextureView.
+        // Keep quality/scaling controls on the video itself so they remain discoverable.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(player, scaling, resetKey, baseWidthPx, baseHeightPx) {
+                    detectTransformGestures { _, pan, gestureZoom, _ ->
+                        val nextZoom = (zoom * gestureZoom).coerceIn(0.35f, 4f)
+                        val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
+                        val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
+                        zoom = nextZoom
+                        panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
+                        panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
+                    }
+                },
+        ) {
+            ClassicVideoSettingsControls(
+                quality = quality,
+                onQualityChange = onQualityChange,
+                scaling = scaling,
+                onScalingChange = onScalingChange,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
+            )
+        }
     }
 }
 
