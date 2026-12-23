@@ -536,11 +536,11 @@ class MusicService :
             check(activeUri == videoUri) { "Counterpart video URI was not installed in the active queue item" }
             player.playWhenReady = wasPlaying
             videoPlaybackActiveState.value = true
-            Timber.tag(TAG).i("Classic video mode enabled with its own A/V source for $expectedMediaId")
+            Timber.tag(TAG).i("Video cover enabled with its own A/V source for $expectedMediaId")
             true
         }.getOrElse { error ->
-            Timber.tag(TAG).w(error, "Could not start counterpart video for $expectedMediaId")
-            restoreVideoPlayback(positionMs = positionMs)
+            Timber.tag(TAG).w(error, "Could not start video cover for $expectedMediaId")
+            restoreVideoPlayback(positionMs = 0L)
             false
         }
     }
@@ -581,7 +581,7 @@ class MusicService :
 
         videoPlaybackRestore = null
         videoPlaybackActiveState.value = false
-        Timber.tag(TAG).i("Classic video mode restored to Music for ${saved.mediaId}")
+        Timber.tag(TAG).i("Video cover restored to Music for ${saved.mediaId}")
         return true
     }
 
@@ -1685,7 +1685,7 @@ class MusicService :
                 crossfadeEnabled = enabled
                 videoModeAllowedState.value = !crossfadeEnabled && !isCrossfading
                 if (crossfadeEnabled && videoPlaybackRestore != null && ::player.isInitialized) {
-                    restoreMusicAfterVideo(player.currentPosition)
+                    restoreMusicAfterVideo(0L)
                 }
                 crossfadeDuration = duration * 1000f // Convert to ms
                 crossfadeGapless = gapless
@@ -4424,7 +4424,7 @@ class MusicService :
             // A counterpart stream failing must not trigger YouTube's normal music-stream retry
             // against a temporary video URI. Restore the original song at the same timestamp.
             Timber.tag(TAG).w(error, "Counterpart video failed for ${temporaryVideo.mediaId}; restoring Music")
-            restoreMusicAfterVideo(player.currentPosition)
+            restoreMusicAfterVideo(0L)
             return
         }
 
@@ -6383,7 +6383,7 @@ class MusicService :
         castConnectionHandler?.release()
         // Temporary, expiring counterpart URLs must never be persisted as queue sources.
         if (videoPlaybackRestore != null) {
-            restoreVideoPlayback(positionMs = player.currentPosition)
+            restoreVideoPlayback(positionMs = 0L)
         }
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
@@ -7113,7 +7113,7 @@ class MusicService :
 
     private fun performCrossfadeSwap() {
         if (videoPlaybackRestore != null) {
-            restoreMusicAfterVideo(player.currentPosition)
+            restoreMusicAfterVideo(0L)
         }
         isCrossfading = true
         videoModeAllowedState.value = false
