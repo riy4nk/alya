@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toPx
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -109,7 +108,7 @@ fun ClassicCounterpartVideoSurface(
     scaling: ClassicVideoScaling,
     onScalingChange: (ClassicVideoScaling) -> Unit,
     modifier: Modifier = Modifier,
-    maxHeight: Int = 720,
+    containerHeight: Int = 720,
 ) {
     val surface = remember(player) { mutableStateOf<TextureView?>(null) }
     val videoSize =
@@ -149,36 +148,42 @@ fun ClassicCounterpartVideoSurface(
         contentAlignment = Alignment.Center,
     ) {
         val density = LocalDensity.current
-        val containerWidthPx = with(density) { maxWidth.toPx() }
-        val containerHeightPx = with(density) { maxHeight.toPx() }
+        val containerWidthPx = constraints.maxWidth.toFloat()
+        val containerHeightPx = constraints.maxHeight.toFloat()
         val size = videoSize.value
         val aspectRatio =
             size?.let { it.width * it.pixelWidthHeightRatio / it.height.toFloat() }
                 ?.takeIf { it.isFinite() && it > 0f }
+        val containerWidth = with(density) { constraints.maxWidth.toDp() }
+        val containerHeight = with(density) { constraints.maxHeight.toDp() }
         val containerAspect =
-            if (maxHeight > 0.dp) maxWidth / maxHeight else 1f
+            if (constraints.maxHeight > 0) {
+                constraints.maxWidth.toFloat() / constraints.maxHeight.toFloat()
+            } else {
+                1f
+            }
 
         val viewWidth =
             when {
-                aspectRatio == null -> maxWidth
-                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> maxWidth
-                scaling == ClassicVideoScaling.FIT -> maxHeight * aspectRatio
-                aspectRatio >= containerAspect -> maxHeight * aspectRatio
-                else -> maxWidth
+                aspectRatio == null -> containerWidth
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidth
+                scaling == ClassicVideoScaling.FIT -> containerHeight * aspectRatio
+                aspectRatio >= containerAspect -> containerHeight * aspectRatio
+                else -> containerWidth
             }
         val viewHeight =
             when {
-                aspectRatio == null -> maxHeight
-                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> maxWidth / aspectRatio
-                scaling == ClassicVideoScaling.FIT -> maxHeight
-                aspectRatio >= containerAspect -> maxHeight
-                else -> maxWidth / aspectRatio
+                aspectRatio == null -> containerHeight
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> containerWidth / aspectRatio
+                scaling == ClassicVideoScaling.FIT -> containerHeight
+                aspectRatio >= containerAspect -> containerHeight
+                else -> containerWidth / aspectRatio
             }
         val baseWidthPx = with(density) { viewWidth.toPx() }
         val baseHeightPx = with(density) { viewHeight.toPx() }
 
         val viewModifier =
-            if (aspectRatio == null || maxHeight <= 0.dp) {
+            if (aspectRatio == null || constraints.maxHeight <= 0) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier.requiredSize(viewWidth, viewHeight)
@@ -229,7 +234,7 @@ fun ClassicCounterpartVideoSurface(
                 onQualityChange = onQualityChange,
                 scaling = scaling,
                 onScalingChange = onScalingChange,
-                maxHeight = maxHeight,
+                containerHeight = containerHeight,
                 modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
             )
         }
@@ -243,7 +248,7 @@ fun ClassicVideoSettingsControls(
     onQualityChange: (ClassicVideoQuality) -> Unit,
     scaling: ClassicVideoScaling,
     onScalingChange: (ClassicVideoScaling) -> Unit,
-    maxHeight: Int = 720,
+    containerHeight: Int = 720,
     modifier: Modifier = Modifier,
 ) {
     var qualityMenuExpanded by remember { mutableStateOf(false) }
@@ -265,7 +270,7 @@ fun ClassicVideoSettingsControls(
                 expanded = qualityMenuExpanded,
                 onDismissRequest = { qualityMenuExpanded = false },
             ) {
-                ClassicVideoQuality.values().filter { it.targetHeight == null || it.targetHeight <= maxHeight }.forEach { option ->
+                ClassicVideoQuality.values().filter { it.targetHeight == null || it.targetHeight <= containerHeight }.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(option.label) },
                         onClick = {
