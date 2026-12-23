@@ -233,7 +233,7 @@ fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
  * connection as the song, and a taller one buys detail nobody asked for at the song's expense.
  */
 private const val MOBILE_HEIGHT = 360
-private const val WIFI_HEIGHT = 480
+private const val WIFI_HEIGHT = 720
 
 /** Whether the phone is on a connection that charges by the megabyte, as it changes. */
 @Composable
@@ -400,15 +400,6 @@ fun VideoStage(
 private const val STAGE_FADE_FROM = 0.5f
 
 /**
- * The video, muted, filling the space the way the still artwork does and faded in over it once it
- * is on screen. The sound is always the song's own, from the player; this is only the picture, and
- * it stops whenever the app is out of sight.
- *
- * When [SongVideo.synced] it is kept to the song's position and follows every pause and seek.
- * Otherwise it starts about as far in as the song is, past the opening titles, and goes round
- * again for as long as the song plays.
- */
-/**
  * Plays the selected cover video through the service's main player.
  *
  * The selected YouTube resource must contain both its own video and audio tracks. No silent
@@ -421,8 +412,8 @@ fun VideoArt(
     playerConnection: PlayerConnection,
     modifier: Modifier = Modifier,
 ) {
-    var quality by remember(video.videoId) { mutableStateOf(ClassicVideoQuality.AUTO) }
-    var scaling by remember(video.videoId) { mutableStateOf(ClassicVideoScaling.FIT) }
+    var quality by remember(video.videoId, video.maxHeight) { mutableStateOf(ClassicVideoQuality.AUTO) }
+    var scaling by remember(video.videoId, video.maxHeight) { mutableStateOf(ClassicVideoScaling.FIT) }
     val currentMediaId = playerConnection.player.currentMediaItem?.mediaId
     var startedForVideo by remember(video.videoId, currentMediaId) { mutableStateOf(false) }
     val serviceVideoActive by playerConnection.service.isVideoPlaybackActive.collectAsState()
@@ -489,6 +480,7 @@ fun VideoArt(
             onQualityChange = { quality = it },
             scaling = scaling,
             onScalingChange = { scaling = it },
+            maxHeight = video.maxHeight,
             modifier = modifier,
         )
     }
