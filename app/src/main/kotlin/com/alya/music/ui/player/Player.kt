@@ -2597,6 +2597,16 @@ fun BottomSheetPlayer(
                                                     onVideo = onClassicVideoSelected,
                                                     modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
                                                 )
+
+                                                if (isClassicVideoPlaybackActive) {
+                                                    ClassicVideoSettingsControls(
+                                                        quality = classicVideoQuality,
+                                                        onQualityChange = onClassicVideoQualityChange,
+                                                        scaling = classicVideoScaling,
+                                                        onScalingChange = onClassicVideoScalingChange,
+                                                        modifier = Modifier.padding(bottom = 6.dp),
+                                                    )
+                                                }
                                             }
                                         },
                                         reserveHeaderSpace =
