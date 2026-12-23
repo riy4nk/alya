@@ -107,8 +107,8 @@ fun ClassicCounterpartVideoSurface(
     onQualityChange: (ClassicVideoQuality) -> Unit,
     scaling: ClassicVideoScaling,
     onScalingChange: (ClassicVideoScaling) -> Unit,
-    maxHeight: Int = 720,
     modifier: Modifier = Modifier,
+    maxHeight: Int = 720,
 ) {
     val surface = remember(player) { mutableStateOf<TextureView?>(null) }
     val videoSize =
