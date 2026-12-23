@@ -2605,6 +2605,7 @@ fun BottomSheetPlayer(
                                                 {
                                                     ClassicCounterpartVideoSurface(
                                                         player = playerConnection.player,
+                                                        resetKey = classicVideoCounterpart?.videoVideoId.orEmpty(),
                                                         quality = classicVideoQuality,
                                                         onQualityChange = onClassicVideoQualityChange,
                                                         scaling = classicVideoScaling,
