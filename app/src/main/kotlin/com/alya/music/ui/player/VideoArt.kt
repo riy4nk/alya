@@ -426,13 +426,15 @@ fun VideoArt(
     val currentMediaId = playerConnection.player.currentMediaItem?.mediaId
     var startedForVideo by remember(video.videoId, currentMediaId) { mutableStateOf(false) }
     val serviceVideoActive by playerConnection.service.isVideoPlaybackActive.collectAsState()
+    val videoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsState()
 
-    LaunchedEffect(video.videoId, currentMediaId, quality) {
+    LaunchedEffect(video.videoId, currentMediaId, quality, videoModeAllowed) {
+        if (!videoModeAllowed) return@LaunchedEffect
         val expectedMediaId = currentMediaId ?: return@LaunchedEffect
         // The first Music → Video change always begins at 00:00. A quality change on the same
         // video keeps its current position instead of restarting the viewer's progress.
         val positionMs =
-            if (startedForVideo) {
+            if (startedForVideo && serviceVideoActive) {
                 playerConnection.player.currentPosition.coerceAtLeast(0L)
             } else {
                 0L
