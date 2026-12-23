@@ -276,4 +276,11 @@
     <string name="new_version_available">Ny utgåve tilgjegeleg</string>
     <string name="translation_models">Omsetjingsmodellar</string>
     <string name="clear_translation_models">Reinska omsetjingsmodellar</string>
+
+    <string name="pause">Pause</string>
+    <string name="theme_desc">Tilpass app-temaet</string>
+    <string name="theme_colors">Tema og fargar</string>
+    <string name="theme_mode">Temamodus</string>
+    <string name="color_palette">Fargepalett</string>
+    <string name="use_system_colors">Bruk systemfargar</string>
 </resources>
