@@ -492,7 +492,12 @@ fun BottomSheetPlayer(
     // The VIDEO player resolves the selected cover's own A/V stream; sharing this lookup here
     // also lets the Classic-mode cleanup distinguish a ready Video cover from an empty one.
     val videoDesignSongVideo =
-        if (playerDesign == PlayerDesign.VIDEO && !isLive && mediaMetadata?.isEpisode != true) {
+        if (playerDesign == PlayerDesign.VIDEO &&
+            state.isExpanded &&
+            !showInlineLyrics &&
+            !isLive &&
+            mediaMetadata?.isEpisode != true
+        ) {
             rememberSongVideo(mediaMetadata)
         } else {
             null
