@@ -63,6 +63,7 @@ import com.alya.innertube.pages.MoodAndGenres
 import com.alya.innertube.pages.NewReleaseAlbumPage
 import com.alya.innertube.pages.NextPage
 import com.alya.innertube.pages.NextResult
+import com.alya.innertube.pages.VideoCounterpart
 import com.alya.innertube.pages.PageHelper
 import com.alya.innertube.pages.PlaylistContinuationPage
 import com.alya.innertube.pages.PlaylistPage
@@ -3269,6 +3270,46 @@ object YouTube {
                 continuation = playlistPanelRenderer.continuations?.getContinuation(),
                 endpoint = endpoint,
             )
+        }
+
+    /**
+     * Ask YouTube Music for its native Song/Video switcher relationship. The watch playlist
+     * endpoint emits a playlistPanelVideoWrapperRenderer only when a counterpart is available.
+     * No title/artist search or duration-based guess is used here.
+     */
+    suspend fun videoCounterpart(videoId: String): Result<VideoCounterpart?> =
+        runCatching {
+            require(videoId.isNotBlank()) { "videoId must not be blank" }
+            val response =
+                innerTube.next(
+                    client = WEB_REMIX,
+                    videoId = videoId,
+                    playlistId = "RDAMVM$videoId",
+                    playlistSetVideoId = null,
+                    index = null,
+                    params = null,
+                    continuation = null,
+                    includeCounterpart = true,
+                ).body<NextResponse>()
+
+            val playlist =
+                response.contents.singleColumnMusicWatchNextResultsRenderer
+                    ?.tabbedRenderer
+                    ?.watchNextTabbedResultsRenderer
+                    ?.tabs
+                    ?.firstNotNullOfOrNull { tab ->
+                        tab.tabRenderer.content
+                            ?.musicQueueRenderer
+                            ?.content
+                            ?.playlistPanelRenderer
+                    }
+                    ?: response.continuationContents?.playlistPanelContinuation
+
+            playlist?.contents
+                ?.firstNotNullOfOrNull { item ->
+                    item.playlistPanelVideoWrapperRenderer
+                        ?.let { NextPage.videoCounterpart(it, videoId) }
+                }
         }
 
     suspend fun lyrics(endpoint: BrowseEndpoint): Result<String?> =

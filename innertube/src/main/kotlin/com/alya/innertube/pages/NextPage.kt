@@ -4,11 +4,26 @@ import com.alya.innertube.models.Album
 import com.alya.innertube.models.Artist
 import com.alya.innertube.models.BrowseEndpoint
 import com.alya.innertube.models.PlaylistPanelVideoRenderer
+import com.alya.innertube.models.PlaylistPanelVideoWrapperRenderer
 import com.alya.innertube.models.SongItem
 import com.alya.innertube.models.WatchEndpoint
 import com.alya.innertube.models.oddElements
 import com.alya.innertube.models.splitBySeparator
 import com.alya.innertube.utils.parseTime
+
+/**
+ * An explicit audio-track/video pair supplied by YouTube Music's watch playlist response.
+ * Durations are informational; switching uses the same absolute playback timestamp rather than
+ * guessing a proportional offset from unlike track lengths.
+ */
+data class VideoCounterpart(
+    val songVideoId: String,
+    val songTitle: String,
+    val songDurationSeconds: Int?,
+    val videoVideoId: String,
+    val videoTitle: String,
+    val videoDurationSeconds: Int?,
+)
 
 data class NextResult(
     val title: String? = null,
@@ -21,6 +36,43 @@ data class NextResult(
 )
 
 object NextPage {
+    /**
+     * Extract the pair only from YouTube Music's wrapper renderer. The requested id may be
+     * either side: the watch playlist returns the audio track as primary and the official video
+     * as its counterpart, even when the caller opened the video side.
+     */
+    fun videoCounterpart(
+        wrapper: PlaylistPanelVideoWrapperRenderer,
+        requestedVideoId: String,
+    ): VideoCounterpart? {
+        val song = wrapper.primaryRenderer?.playlistPanelVideoRenderer ?: return null
+        val video =
+            wrapper.counterpart
+                ?.firstOrNull()
+                ?.counterpartRenderer
+                ?.playlistPanelVideoRenderer
+                ?: return null
+        if (song.unplayableText != null || video.unplayableText != null) return null
+
+        val songId = song.videoId ?: song.navigationEndpoint.watchEndpoint?.videoId ?: return null
+        val videoId = video.videoId ?: video.navigationEndpoint.watchEndpoint?.videoId ?: return null
+        if (songId == videoId || requestedVideoId != songId && requestedVideoId != videoId) return null
+
+        val songType = song.navigationEndpoint.musicVideoType
+        if (songType != null && songType != WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.MUSIC_VIDEO_TYPE_ATV) {
+            return null
+        }
+
+        return VideoCounterpart(
+            songVideoId = songId,
+            songTitle = song.title?.runs?.firstOrNull()?.text.orEmpty(),
+            songDurationSeconds = song.lengthText?.runs?.firstOrNull()?.text?.parseTime(),
+            videoVideoId = videoId,
+            videoTitle = video.title?.runs?.firstOrNull()?.text.orEmpty(),
+            videoDurationSeconds = video.lengthText?.runs?.firstOrNull()?.text?.parseTime(),
+        )
+    }
+
     fun fromPlaylistPanelVideoRenderer(renderer: PlaylistPanelVideoRenderer): SongItem? {
         val longByLineRuns = renderer.longBylineText?.runs?.splitBySeparator() ?: return null
 

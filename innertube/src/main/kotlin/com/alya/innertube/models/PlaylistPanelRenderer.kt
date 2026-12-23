@@ -15,7 +15,8 @@ data class PlaylistPanelRenderer(
 ) {
     @Serializable
     data class Content(
-        val playlistPanelVideoRenderer: PlaylistPanelVideoRenderer?,
-        val automixPreviewVideoRenderer: AutomixPreviewVideoRenderer?,
+        val playlistPanelVideoRenderer: PlaylistPanelVideoRenderer? = null,
+        val automixPreviewVideoRenderer: AutomixPreviewVideoRenderer? = null,
+        val playlistPanelVideoWrapperRenderer: PlaylistPanelVideoWrapperRenderer? = null,
     )
 }
