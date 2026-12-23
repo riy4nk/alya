@@ -489,6 +489,14 @@ fun BottomSheetPlayer(
         } else {
             null
         }
+    // The VIDEO player resolves the selected cover's own A/V stream; sharing this lookup here
+    // also lets the Classic-mode cleanup distinguish a ready Video cover from an empty one.
+    val videoDesignSongVideo =
+        if (playerDesign == PlayerDesign.VIDEO && !isLive && mediaMetadata?.isEpisode != true) {
+            rememberSongVideo(mediaMetadata)
+        } else {
+            null
+        }
     val classicVideoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom = listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
     var isResolvingClassicVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
@@ -517,18 +525,20 @@ fun BottomSheetPlayer(
         showInlineLyrics,
         classicVideoModeAllowed,
         classicVideoCounterpart?.videoVideoId,
+        videoDesignSongVideo?.videoId,
         isClassicVideoPlaybackActive,
     ) {
+        val videoDesignReady = playerDesign == PlayerDesign.VIDEO && videoDesignSongVideo != null
         if (
             isClassicVideoPlaybackActive &&
-            (playerDesign != PlayerDesign.CLASSIC ||
+            ((playerDesign != PlayerDesign.CLASSIC && !videoDesignReady) ||
                 !state.isExpanded ||
                 showInlineLyrics ||
                 isCasting ||
                 isInListenTogetherRoom ||
                 isLive ||
                 !classicVideoModeAllowed ||
-                classicVideoCounterpart?.songVideoId != mediaMetadata?.id)
+                (playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart?.songVideoId != mediaMetadata?.id))
         ) {
             playerConnection.service.restoreMusicAfterVideo(0L)
         }
