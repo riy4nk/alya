@@ -206,7 +206,8 @@ fun ClassicCounterpartVideoSurface(
                     }
                     .pointerInput(player, scaling, aspectRatio, baseWidthPx, baseHeightPx) {
                         detectTransformGestures { _, pan, gestureZoom, _ ->
-                            val nextZoom = (zoom * gestureZoom).coerceIn(1f, 4f)
+                            // Allow zooming below the base size so users can shrink the video inside the artwork slot.
+                            val nextZoom = (zoom * gestureZoom).coerceIn(0.35f, 4f)
                             val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
                             val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
                             zoom = nextZoom
