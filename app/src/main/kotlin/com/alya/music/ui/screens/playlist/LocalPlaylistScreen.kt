@@ -540,6 +540,7 @@ fun LocalPlaylistScreen(
                             LocalPlaylistHeader(
                                 playlist = playlist,
                                 songs = songs,
+                                isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 onlinePlaylist = onlinePlaylist,
                                 onShowEditDialog = { showEditDialog = true },
                                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
@@ -948,6 +949,7 @@ fun LocalPlaylistScreen(
 fun LocalPlaylistHeader(
     playlist: Playlist,
     songs: List<PlaylistSong>,
+    isCurrentPlaylistPlaying: Boolean,
     onlinePlaylist: PlaylistItem?,
     onShowEditDialog: () -> Unit,
     onShowRemoveDownloadDialog: () -> Unit,
