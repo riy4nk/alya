@@ -102,6 +102,7 @@ fun rememberClassicVideoCounterpart(song: MediaMetadata?): VideoCounterpart? {
 @Composable
 fun ClassicCounterpartVideoSurface(
     player: ExoPlayer,
+    resetKey: String,
     quality: ClassicVideoQuality,
     onQualityChange: (ClassicVideoQuality) -> Unit,
     scaling: ClassicVideoScaling,
@@ -134,7 +135,7 @@ fun ClassicCounterpartVideoSurface(
         }
     }
 
-    LaunchedEffect(scaling, player) {
+    LaunchedEffect(scaling, player, resetKey) {
         // A new base aspect mode changes the crop boundary; start from a predictable frame.
         zoom = 1f
         panX = 0f
