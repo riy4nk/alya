@@ -12,14 +12,13 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app" / "src" / "main" / "res"
 CHANGELOG = ROOT / "app" / "src" / "main" / "assets" / "changelog.json"
 RESOURCE_FILES = ("alya_strings.xml", "strings.xml")
-TOKEN = re.compile(r"%(?:(\\d+)\\$)?[-+# 0,(]*\\d*(?:\\.\\d+)?([a-zA-Z%])")
+TOKEN = re.compile(r"%(?:(\d+)\$)?[-+# 0,(]*\d*(?:\.\d+)?([a-zA-Z%])")
 
 
 def placeholders(element: ET.Element) -> set[tuple[str | None, str]]:
