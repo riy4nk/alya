@@ -148,7 +148,6 @@ fun AutoPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
-    val isCurrentPlaylistPlaying = isPlaying && songs?.any { it.song.id == mediaMetadata?.id } == true
     val playlist =
         // A folder shows under its own name. It is the name the person chose
         // when they put the files there, and repeating "Music on this device"
@@ -162,6 +161,7 @@ fun AutoPlaylistScreen(
             }
 
     val songs by viewModel.likedSongs.collectAsStateWithLifecycle(null)
+    val isCurrentPlaylistPlaying = isPlaying && songs?.any { it.song.id == mediaMetadata?.id } == true
 
     var isSearching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue()) }
