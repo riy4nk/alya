@@ -1795,11 +1795,11 @@
         <item quantity="other">Téléchargement de %1$d titres</item>
     </plurals>
     <string name="ignore_audio_focus">Ignorer la gestion du focus audio</string>
-    <string name="ignore_audio_focus_description">Continuer à lire la musique sans la mettre en pause ni baisser le volume pendant les appels vocaux (comme sur Snapchat ou Discord) ou dans d\\'autres applications</string>
+    <string name="ignore_audio_focus_description">Continuer à lire la musique sans la mettre en pause ni baisser le volume pendant les appels vocaux (comme sur Snapchat ou Discord) ou dans d\'autres applications</string>
     <string name="wrapped_hide_confirm_title">Masquer Wrapped pour cette année ?</string>
-    <string name="wrapped_hide_confirm_body">La carte Wrapped disparaît de l\\'Accueil jusqu\\'en décembre prochain. Vous pouvez la réafficher dans Paramètres › Contenu › Afficher la carte Wrapped.</string>
+    <string name="wrapped_hide_confirm_body">La carte Wrapped disparaît de l\'Accueil jusqu\'en décembre prochain. Vous pouvez la réafficher dans Paramètres › Contenu › Afficher la carte Wrapped.</string>
     <string name="wrapped_hide_confirm_yes">Masquer</string>
     <string name="whats_new_preview_popup">Afficher la fenêtre contextuelle (versions de débogage uniquement)</string>
-    <string name="lyric_range_estimated">Ces paroles ne sont pas minutées, les lignes sont donc réparties sur la chanson. Déplacez la partie jusqu\\'à ce que les mots correspondent au chant.</string>
-    <string name="remove_from_playlist_failed">Impossible de supprimer l\\'élément de la playlist. Vérifiez votre connexion et réessayez.</string>
+    <string name="lyric_range_estimated">Ces paroles ne sont pas minutées, les lignes sont donc réparties sur la chanson. Déplacez la partie jusqu\'à ce que les mots correspondent au chant.</string>
+    <string name="remove_from_playlist_failed">Impossible de supprimer l\'élément de la playlist. Vérifiez votre connexion et réessayez.</string>
 </resources>
