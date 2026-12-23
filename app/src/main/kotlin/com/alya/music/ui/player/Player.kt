@@ -492,6 +492,18 @@ fun BottomSheetPlayer(
     val classicVideoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom = listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
     var isResolvingClassicVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
+    var classicVideoQualityName by rememberSaveable(mediaMetadata?.id) {
+        mutableStateOf(ClassicVideoQuality.AUTO.name)
+    }
+    var classicVideoScalingName by rememberSaveable(mediaMetadata?.id) {
+        mutableStateOf(ClassicVideoScaling.FIT.name)
+    }
+    val classicVideoQuality =
+        ClassicVideoQuality.values().firstOrNull { it.name == classicVideoQualityName }
+            ?: ClassicVideoQuality.AUTO
+    val classicVideoScaling =
+        ClassicVideoScaling.values().firstOrNull { it.name == classicVideoScalingName }
+            ?: ClassicVideoScaling.FIT
     val classicVideoScope = rememberCoroutineScope()
 
     LaunchedEffect(
@@ -523,12 +535,12 @@ fun BottomSheetPlayer(
 
     val onClassicMusicSelected: () -> Unit = {
         if (playerConnection.service.isVideoPlaybackActive.value) {
-            // YouTube Music's counterpart is time-aligned: keep the same absolute timestamp.
+            // Return to the untouched Music stream when the user leaves video-cover mode.
             playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
         }
     }
 
-    val onClassicVideoSelected: () -> Unit = {
+    val resolveClassicVideo: (ClassicVideoQuality) -> Unit = { requestedQuality ->
         val pair = classicVideoCounterpart
         classicVideoScope.launch {
             if (pair == null || isResolvingClassicVideo) return@launch
@@ -539,9 +551,14 @@ fun BottomSheetPlayer(
 
             isResolvingClassicVideo = true
             try {
+                // This URL is a progressive MP4 containing the counterpart video's own audio
+                // and picture. The original Music URI is restored only when leaving video mode.
                 val streamUrl =
                     withContext(Dispatchers.IO) {
-                        YTPlayerUtils.videoWithAudioStreamUrl(pair.videoVideoId)
+                        YTPlayerUtils.videoWithAudioStreamUrl(
+                            videoId = pair.videoVideoId,
+                            targetHeight = requestedQuality.targetHeight,
+                        )
                     }
                 if (streamUrl.isNullOrBlank()) {
                     Toast.makeText(context, "YouTube did not provide a video stream with its own audio. Music is unchanged.", Toast.LENGTH_LONG).show()
@@ -562,6 +579,20 @@ fun BottomSheetPlayer(
                 isResolvingClassicVideo = false
             }
         }
+    }
+
+    val onClassicVideoSelected: () -> Unit = {
+        resolveClassicVideo(classicVideoQuality)
+    }
+    val onClassicVideoQualityChange: (ClassicVideoQuality) -> Unit = { selectedQuality ->
+        classicVideoQualityName = selectedQuality.name
+        if (playerConnection.service.isVideoPlaybackActive.value) {
+            // Changing quality re-resolves the same counterpart and keeps its own audio track.
+            resolveClassicVideo(selectedQuality)
+        }
+    }
+    val onClassicVideoScalingChange: (ClassicVideoScaling) -> Unit = { selectedScaling ->
+        classicVideoScalingName = selectedScaling.name
     }
 
     val focusRequester = remember { FocusRequester() }
@@ -2574,6 +2605,10 @@ fun BottomSheetPlayer(
                                                 {
                                                     ClassicCounterpartVideoSurface(
                                                         player = playerConnection.player,
+                                                        quality = classicVideoQuality,
+                                                        onQualityChange = onClassicVideoQualityChange,
+                                                        scaling = classicVideoScaling,
+                                                        onScalingChange = onClassicVideoScalingChange,
                                                         modifier = Modifier.fillMaxSize(),
                                                     )
                                                 }
