@@ -530,14 +530,14 @@ fun BottomSheetPlayer(
                 !classicVideoModeAllowed ||
                 classicVideoCounterpart?.songVideoId != mediaMetadata?.id)
         ) {
-            playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
+            playerConnection.service.restoreMusicAfterVideo(0L)
         }
     }
 
     val onClassicMusicSelected: () -> Unit = {
         if (playerConnection.service.isVideoPlaybackActive.value) {
             // Return to the untouched Music stream when the user leaves video-cover mode.
-            playerConnection.service.restoreMusicAfterVideo(playerConnection.player.currentPosition)
+            playerConnection.service.restoreMusicAfterVideo(0L)
         }
     }
 
@@ -566,7 +566,12 @@ fun BottomSheetPlayer(
                     return@launch
                 }
 
-                val currentPosition = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                val currentPosition =
+                    if (playerConnection.service.isVideoPlaybackActive.value) {
+                        playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    } else {
+                        0L
+                    }
                 val started =
                     playerConnection.service.playVideoForCurrentSong(
                         expectedMediaId = pair.songVideoId,
