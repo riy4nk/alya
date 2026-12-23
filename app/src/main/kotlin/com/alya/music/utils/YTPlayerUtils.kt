@@ -540,6 +540,7 @@ object YTPlayerUtils {
     suspend fun videoWithAudioStreamUrl(
         videoId: String,
         maxHeight: Int = 720,
+        targetHeight: Int? = null,
     ): String? =
         withContext(Dispatchers.IO) {
             for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
@@ -550,8 +551,9 @@ object YTPlayerUtils {
                         ?: continue
                 if (response.playabilityStatus.status != "OK") continue
 
-                // A progressive MP4 has both an H.264 video track and AAC audio track in one URL.
-                val format =
+                // Keep only progressive MP4 files that contain BOTH tracks in the same resource.
+                // Never fall back to the Music song's audio or a silent adaptive video-only stream.
+                val candidates =
                     response.streamingData
                         ?.formats
                         .orEmpty()
@@ -564,11 +566,26 @@ object YTPlayerUtils {
                                 candidate.audioQuality != null &&
                                 (candidate.audioChannels ?: 0) > 0 &&
                                 !candidate.url.isNullOrBlank()
-                        }.maxByOrNull { it.height ?: 0 }
-                        ?: continue
+                        }
+                val format =
+                    if (targetHeight == null) {
+                        candidates.maxByOrNull { it.height ?: 0 }
+                    } else {
+                        // A requested resolution is a preference, not a reason to lose playback:
+                        // choose the nearest available muxed resolution under the 720p ceiling.
+                        candidates.minWithOrNull(
+                            compareBy<com.alya.innertube.models.PlayerResponse.StreamingData.Format> {
+                                kotlin.math.abs((it.height ?: 0) - targetHeight)
+                            }.thenByDescending { it.height ?: 0 },
+                        )
+                    } ?: continue
 
                 val url = format.url?.takeIf { it.isNotBlank() } ?: continue
-                Timber.tag(logTag).d("counterpart A/V: ${format.height}p progressive MP4 from ${client.clientName}")
+                Timber.tag(logTag).d(
+                    "counterpart A/V: selected ${format.height}p progressive MP4" +
+                        (targetHeight?.let { " (requested ${it}p)" } ?: " (Auto)") +
+                        " from ${client.clientName}",
+                )
                 return@withContext url
             }
             null
