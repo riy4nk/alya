@@ -492,10 +492,11 @@ fun BottomSheetPlayer(
     val classicVideoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
     val isInListenTogetherRoom = listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
     var isResolvingClassicVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
-    var classicVideoQualityName by rememberSaveable(mediaMetadata?.id) {
+    // Keep these display preferences while switching songs in the player.
+    var classicVideoQualityName by rememberSaveable {
         mutableStateOf(ClassicVideoQuality.AUTO.name)
     }
-    var classicVideoScalingName by rememberSaveable(mediaMetadata?.id) {
+    var classicVideoScalingName by rememberSaveable {
         mutableStateOf(ClassicVideoScaling.FIT.name)
     }
     val classicVideoQuality =
