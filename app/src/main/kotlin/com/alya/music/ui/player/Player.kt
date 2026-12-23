@@ -955,14 +955,19 @@ fun BottomSheetPlayer(
     }
 
     // Also update position when playback state changes (e.g., song change, seek)
-    LaunchedEffect(playbackState, mediaMetadata?.id) {
+    LaunchedEffect(playbackState, mediaMetadata?.id, isClassicVideoPlaybackActive) {
         if (!isCasting) {
             position = playerConnection.player.currentPosition
-            // Prefer the song's known duration (from metadata, available instantly from the restored
-            // queue) so the slider range is right even when restored paused / before the stream
-            // resolves; fall back to the player's duration once it is known.
-            duration = (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
-                ?: playerConnection.player.duration
+            // The cover video is a different media cut: while it is active, its own decoded
+            // duration is authoritative. Music metadata is used only after the original song is
+            // restored, otherwise the seek bar ends early or extends past the video.
+            duration =
+                if (isClassicVideoPlaybackActive) {
+                    playerConnection.player.duration
+                } else {
+                    (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
+                        ?: playerConnection.player.duration
+                }
         }
     }
 
