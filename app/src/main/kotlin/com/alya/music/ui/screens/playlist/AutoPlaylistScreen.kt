@@ -148,6 +148,7 @@ fun AutoPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && songs?.any { it.song.id == mediaMetadata?.id } == true
     val playlist =
         // A folder shows under its own name. It is the name the person chose
         // when they put the files there, and repeating "Music on this device"
@@ -1033,12 +1034,16 @@ private fun AutoPlaylistHeader(
             // Play Button - Larger primary circular button
             Surface(
                 onClick = {
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = name,
-                            items = songs.map { it.toMediaItem() },
-                        ),
-                    )
+                    if (isCurrentPlaylistPlaying) {
+                        playerConnection.pause()
+                    } else {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = name,
+                                items = songs.map { it.toMediaItem() },
+                            ),
+                        )
+                    }
                 },
                 color = MaterialTheme.colorScheme.primary,
                 shape = androidx.compose.foundation.shape.CircleShape,
@@ -1049,8 +1054,8 @@ private fun AutoPlaylistHeader(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
+                        painter = painterResource(if (isCurrentPlaylistPlaying) R.drawable.pause else R.drawable.play),
+                        contentDescription = stringResource(if (isCurrentPlaylistPlaying) R.string.pause else R.string.play),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(32.dp),
                     )
