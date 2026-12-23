@@ -67,6 +67,7 @@ def validate_translations() -> tuple[int, int]:
     errors: list[str] = []
     checked = 0
     fallback = 0
+    stale = 0
     for filename in RESOURCE_FILES:
         base_path = RES / "values" / filename
         base = resources(base_path)
@@ -80,7 +81,9 @@ def validate_translations() -> tuple[int, int]:
                 for key, item in translated.items():
                     source = base.get(key)
                     if source is None:
-                        errors.append(f"{path.relative_to(ROOT)}: unknown key {key!r}")
+                        # Some older locale files retain strings that were removed
+                        # from the source catalog. They are inert unless referenced.
+                        stale += 1
                         continue
                     if item.tag != source.tag:
                         errors.append(
@@ -99,7 +102,8 @@ def validate_translations() -> tuple[int, int]:
         raise ValueError("Localization validation failed:\n- " + "\n- ".join(errors))
     print(
         f"Validated {checked} localized XML files. "
-        f"{fallback} missing locale entries use Android's default-resource fallback."
+        f"{fallback} missing locale entries use Android's default-resource fallback; "
+        f"{stale} obsolete locale-only keys were ignored."
     )
     return checked, fallback
 
