@@ -553,6 +553,7 @@ fun AutoPlaylistScreen(
                             AutoPlaylistHeader(
                                 name = playlist,
                                 songs = songs!!,
+                                isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
                                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
@@ -893,6 +894,7 @@ private fun CoverCell(url: String, modifier: Modifier) {
 private fun AutoPlaylistHeader(
     name: String,
     songs: List<Song>,
+    isCurrentPlaylistPlaying: Boolean,
     likeLength: Int,
     downloadState: Int,
     onShowRemoveDownloadDialog: () -> Unit,
