@@ -109,7 +109,8 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 4
-        versionName = "v0.13.1"
+        // Beta build type appends -beta, producing v0.19.1-beta.
+        versionName = "v0.19.1"
         resValue("string", "app_name", appNameOverride ?: "Alya")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
