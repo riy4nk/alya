@@ -28,6 +28,7 @@ on:
       - main
     paths:
       - 'app/**'
+      - 'scripts/**'
       - 'betterlyrics/**'
       - 'innertube/**'
       - 'kugou/**'
@@ -61,6 +62,9 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Validate changelog and all locale resources
+        run: python3 scripts/validate_locales.py
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
