@@ -107,6 +107,7 @@ fun ClassicCounterpartVideoSurface(
     onQualityChange: (ClassicVideoQuality) -> Unit,
     scaling: ClassicVideoScaling,
     onScalingChange: (ClassicVideoScaling) -> Unit,
+    maxHeight: Int = 720,
     modifier: Modifier = Modifier,
 ) {
     val surface = remember(player) { mutableStateOf<TextureView?>(null) }
@@ -227,6 +228,7 @@ fun ClassicCounterpartVideoSurface(
                 onQualityChange = onQualityChange,
                 scaling = scaling,
                 onScalingChange = onScalingChange,
+                maxHeight = maxHeight,
                 modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
             )
         }
@@ -240,6 +242,7 @@ fun ClassicVideoSettingsControls(
     onQualityChange: (ClassicVideoQuality) -> Unit,
     scaling: ClassicVideoScaling,
     onScalingChange: (ClassicVideoScaling) -> Unit,
+    maxHeight: Int = 720,
     modifier: Modifier = Modifier,
 ) {
     var qualityMenuExpanded by remember { mutableStateOf(false) }
@@ -261,7 +264,7 @@ fun ClassicVideoSettingsControls(
                 expanded = qualityMenuExpanded,
                 onDismissRequest = { qualityMenuExpanded = false },
             ) {
-                ClassicVideoQuality.values().forEach { option ->
+                ClassicVideoQuality.values().filter { it.targetHeight == null || it.targetHeight <= maxHeight }.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(option.label) },
                         onClick = {
