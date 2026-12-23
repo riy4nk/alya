@@ -221,6 +221,7 @@ fun CachePlaylistScreen(
                     item(key = "playlist_header") {
                         CachePlaylistHeader(
                             songs = filteredSongs,
+                            isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                             context = context,
                             menuState = menuState,
                             modifier = Modifier.animateItem()
@@ -470,6 +471,7 @@ fun CachePlaylistScreen(
 @Composable
 private fun CachePlaylistHeader(
     songs: List<Song>,
+    isCurrentPlaylistPlaying: Boolean,
     context: android.content.Context,
     menuState: com.alya.music.ui.component.MenuState,
     modifier: Modifier = Modifier
