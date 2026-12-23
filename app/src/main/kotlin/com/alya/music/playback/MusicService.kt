@@ -524,13 +524,19 @@ class MusicService :
 
         val wasPlaying = player.playWhenReady
         return runCatching {
+            // Stop the currently decoded Music source before swapping the queue item. This forces
+            // Media3 to release its old audio renderer instead of allowing a stale audio session
+            // to continue underneath the counterpart video.
             player.playWhenReady = false
+            player.stop()
             player.replaceMediaItem(currentIndex, videoItem)
             player.prepare()
             player.seekTo(currentIndex, positionMs.coerceAtLeast(0L))
+            val activeUri = player.getMediaItemAt(currentIndex).localConfiguration?.uri?.toString()
+            check(activeUri == videoUri) { "Counterpart video URI was not installed in the active queue item" }
             player.playWhenReady = wasPlaying
             videoPlaybackActiveState.value = true
-            Timber.tag(TAG).i("Classic video mode enabled for $expectedMediaId")
+            Timber.tag(TAG).i("Classic video mode enabled with its own A/V source for $expectedMediaId")
             true
         }.getOrElse { error ->
             Timber.tag(TAG).w(error, "Could not start counterpart video for $expectedMediaId")
