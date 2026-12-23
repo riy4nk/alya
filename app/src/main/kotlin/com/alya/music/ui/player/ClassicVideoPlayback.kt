@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toPx
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -155,7 +156,7 @@ fun ClassicCounterpartVideoSurface(
             size?.let { it.width * it.pixelWidthHeightRatio / it.height.toFloat() }
                 ?.takeIf { it.isFinite() && it > 0f }
         val containerAspect =
-            if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
+            if (maxHeight > 0.dp) maxWidth / maxHeight else 1f
 
         val viewWidth =
             when {
@@ -177,7 +178,7 @@ fun ClassicCounterpartVideoSurface(
         val baseHeightPx = with(density) { viewHeight.toPx() }
 
         val viewModifier =
-            if (aspectRatio == null || maxHeight.value <= 0f) {
+            if (aspectRatio == null || maxHeight <= 0.dp) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier.requiredSize(viewWidth, viewHeight)
