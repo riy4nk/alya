@@ -6,18 +6,38 @@
 package com.alya.music.ui.player
 
 import android.view.TextureView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -28,6 +48,23 @@ import com.alya.innertube.pages.VideoCounterpart
 import com.alya.music.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Quality ceiling for the original video stream used by Classic's video-cover mode. */
+enum class ClassicVideoQuality(
+    val label: String,
+    val targetHeight: Int?,
+) {
+    AUTO("Auto", null),
+    P360("360p", 360),
+    P480("480p", 480),
+    P720("720p", 720),
+}
+
+/** Fit keeps the whole frame visible; Fill covers the artwork slot and may crop its edges. */
+enum class ClassicVideoScaling(val label: String) {
+    FIT("Fit"),
+    FILL("Fill"),
+}
 
 /**
  * Resolve only YouTube Music's explicit Song/Video pair. Text search is intentionally not used:
@@ -56,14 +93,19 @@ fun rememberClassicVideoCounterpart(song: MediaMetadata?): VideoCounterpart? {
 }
 
 /**
- * Displays the counterpart video on the same ExoPlayer as the audio track. The player therefore
- * owns picture and sound, queue transport, audio focus and seek state; this view only supplies
- * a TextureView surface.
+ * Shows the counterpart video inside Classic's artwork slot.
+ *
+ * The ExoPlayer is playing the counterpart's own muxed audio/video URL; this composable only
+ * supplies its TextureView surface and never creates a second audio player.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun ClassicCounterpartVideoSurface(
     player: ExoPlayer,
+    quality: ClassicVideoQuality,
+    onQualityChange: (ClassicVideoQuality) -> Unit,
+    scaling: ClassicVideoScaling,
+    onScalingChange: (ClassicVideoScaling) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val surface = remember(player) { mutableStateOf<TextureView?>(null) }
@@ -71,6 +113,11 @@ fun ClassicCounterpartVideoSurface(
         remember(player) {
             mutableStateOf(player.videoSize.takeIf { it.width > 0 && it.height > 0 })
         }
+    var zoom by remember(player) { mutableFloatStateOf(1f) }
+    var panX by remember(player) { mutableFloatStateOf(0f) }
+    var panY by remember(player) { mutableFloatStateOf(0f) }
+    var qualityMenuExpanded by remember { mutableStateOf(false) }
+    var scalingMenuExpanded by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
         val listener =
@@ -87,22 +134,50 @@ fun ClassicCounterpartVideoSurface(
         }
     }
 
+    LaunchedEffect(scaling, player) {
+        // A new base aspect mode changes the crop boundary; start from a predictable frame.
+        zoom = 1f
+        panX = 0f
+        panY = 0f
+    }
+
     BoxWithConstraints(
         modifier = modifier.clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
+        val density = LocalDensity.current
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val containerHeightPx = with(density) { maxHeight.toPx() }
         val size = videoSize.value
         val aspectRatio =
             size?.let { it.width * it.pixelWidthHeightRatio / it.height.toFloat() }
                 ?.takeIf { it.isFinite() && it > 0f }
+        val containerAspect =
+            if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
+
+        val viewWidth =
+            when {
+                aspectRatio == null -> maxWidth
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> maxWidth
+                scaling == ClassicVideoScaling.FIT -> maxHeight * aspectRatio
+                aspectRatio >= containerAspect -> maxHeight * aspectRatio
+                else -> maxWidth
+            }
+        val viewHeight =
+            when {
+                aspectRatio == null -> maxHeight
+                scaling == ClassicVideoScaling.FIT && aspectRatio >= containerAspect -> maxWidth / aspectRatio
+                scaling == ClassicVideoScaling.FIT -> maxHeight
+                aspectRatio >= containerAspect -> maxHeight
+                else -> maxWidth / aspectRatio
+            }
+        val baseWidthPx = with(density) { viewWidth.toPx() }
+        val baseHeightPx = with(density) { viewHeight.toPx() }
 
         val viewModifier =
             if (aspectRatio == null || maxHeight.value <= 0f) {
                 Modifier.fillMaxSize()
             } else {
-                val containerAspect = maxWidth.value / maxHeight.value
-                val viewWidth = if (aspectRatio >= containerAspect) maxWidth else maxHeight * aspectRatio
-                val viewHeight = if (aspectRatio >= containerAspect) maxWidth / aspectRatio else maxHeight
                 Modifier.requiredSize(viewWidth, viewHeight)
             }
 
@@ -120,7 +195,80 @@ fun ClassicCounterpartVideoSurface(
                     player.setVideoTextureView(textureView)
                 }
             },
-            modifier = viewModifier,
+            modifier =
+                viewModifier
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = panX
+                        translationY = panY
+                    }
+                    .pointerInput(player, scaling, aspectRatio, baseWidthPx, baseHeightPx) {
+                        detectTransformGestures { _, pan, gestureZoom, _ ->
+                            val nextZoom = (zoom * gestureZoom).coerceIn(1f, 4f)
+                            val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
+                            val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
+                            zoom = nextZoom
+                            panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
+                            panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
+                        }
+                    },
         )
+
+        Row(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                TextButton(
+                    onClick = { qualityMenuExpanded = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                ) {
+                    Text(quality.label)
+                }
+                DropdownMenu(
+                    expanded = qualityMenuExpanded,
+                    onDismissRequest = { qualityMenuExpanded = false },
+                ) {
+                    ClassicVideoQuality.values().forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = {
+                                qualityMenuExpanded = false
+                                if (option != quality) onQualityChange(option)
+                            },
+                        )
+                    }
+                }
+            }
+            Box {
+                TextButton(
+                    onClick = { scalingMenuExpanded = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                ) {
+                    Text(scaling.label)
+                }
+                DropdownMenu(
+                    expanded = scalingMenuExpanded,
+                    onDismissRequest = { scalingMenuExpanded = false },
+                ) {
+                    ClassicVideoScaling.values().forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = {
+                                scalingMenuExpanded = false
+                                if (option != scaling) onScalingChange(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
