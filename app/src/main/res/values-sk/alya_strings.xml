@@ -303,10 +303,10 @@
     <string name="wrapped_create_playlist">Vytvoriť playlist</string>
     <string name="wrapped_playlist_saved">Playlist uložený</string>
     <plurals name="profiles_count">
-        <item quantity="one">profil</item>
-        <item quantity="few">profily</item>
-        <item quantity="many">profilov</item>
-        <item quantity="other">profilov</item>
+        <item quantity="one">%d profil</item>
+        <item quantity="few">%d profily</item>
+        <item quantity="many">%d profilov</item>
+        <item quantity="other">%d profilov</item>
     </plurals>
     <string name="equalizer_header">Ekvalizér</string>
     <string name="no_profiles">Žiadne profily ekvalizéra</string>
