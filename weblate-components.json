@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "android-strings",
+    "name": "Android strings",
+    "filemask": "app/src/main/res/values-*/strings.xml",
+    "template": "app/src/main/res/values/strings.xml",
+    "file_format": "aresource"
+  },
+  {
+    "slug": "alya-strings",
+    "name": "Alya strings",
+    "filemask": "app/src/main/res/values-*/alya_strings.xml",
+    "template": "app/src/main/res/values/alya_strings.xml",
+    "file_format": "aresource"
+  }
+]
