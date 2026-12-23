@@ -114,6 +114,7 @@ fun TopPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && songs?.any { it.song.id == mediaMetadata?.id } == true
     val maxSize = viewModel.top
 
     val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
@@ -630,12 +631,16 @@ private fun TopPlaylistHeader(
             // Play Button - Larger primary circular button
             Surface(
                 onClick = {
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = name,
-                            items = songs.map { it.toMediaItem() },
-                        ),
-                    )
+                    if (isCurrentPlaylistPlaying) {
+                        playerConnection.pause()
+                    } else {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = name,
+                                items = songs.map { it.toMediaItem() },
+                            ),
+                        )
+                    }
                 },
                 color = MaterialTheme.colorScheme.primary,
                 shape = androidx.compose.foundation.shape.CircleShape,
@@ -646,8 +651,8 @@ private fun TopPlaylistHeader(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
+                        painter = painterResource(if (isCurrentPlaylistPlaying) R.drawable.pause else R.drawable.play),
+                        contentDescription = stringResource(if (isCurrentPlaylistPlaying) R.string.pause else R.string.play),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(32.dp)
                     )
