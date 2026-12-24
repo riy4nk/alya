@@ -162,9 +162,7 @@ fun AutoPlaylistScreen(
             }
 
     val songs by viewModel.likedSongs.collectAsStateWithLifecycle(null)
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "auto:$playlist:"
-    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
 
     var isSearching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue()) }
