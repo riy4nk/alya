@@ -354,7 +354,7 @@ fun TopPlaylistScreen(
                                         if (inSelectMode) {
                                             onCheckedChange(song.id !in selection)
                                         } else if (song.song.id == mediaMetadata?.id) {
-                                            playerConnection.togglePlayPause()
+                                            if (isPlaying) playerConnection.pause() else playerConnection.play()
                                         } else {
                                             playerConnection.playQueue(
                                                 ListQueue(
@@ -645,6 +645,7 @@ private fun TopPlaylistHeader(
                             playbackKey = playlistPlaybackKey,
                         ),
                         currentSongBelongsToQueue = currentSongBelongsToQueue,
+                        isCurrentlyPlaying = isPlaying,
                     )
                 },
             )
