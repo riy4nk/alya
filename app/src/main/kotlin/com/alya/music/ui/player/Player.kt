@@ -581,8 +581,10 @@ fun BottomSheetPlayer(
                     return@launch
                 }
 
+                // Re-resolving quality keeps the video playhead. On first switch, carry the
+                // Music position only when YouTube Music says both cuts have matching duration.
                 val currentPosition =
-                    if (playerConnection.service.isVideoPlaybackActive.value) {
+                    if (playerConnection.service.isVideoPlaybackActive.value || pair.isTimeMatched) {
                         playerConnection.player.currentPosition.coerceAtLeast(0L)
                     } else {
                         0L
