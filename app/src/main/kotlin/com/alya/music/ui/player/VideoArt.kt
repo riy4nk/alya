@@ -240,9 +240,9 @@ private object SongVideos {
                                 .onFailure { Timber.tag("VideoArt").w(it, "YouTube video fallback failed for ${song.id}") }
                                 .getOrDefault(emptyList())
                         },
-                    ).pick
+                    )
 
-                result?.let { pick ->
+                result?.let { pick -> { pick ->
                     val streams =
                         YTPlayerUtils.videoWithAudioStreamSources(
                             videoId = pick.videoId,
