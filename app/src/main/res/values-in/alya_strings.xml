@@ -1273,8 +1273,6 @@
     <string name="about_open_source">Gratis dan open source di bawah GPL-3.0</string>
     <string name="video_on_mobile_title">Anda memakai data seluler</string>
     <string name="video_on_mobile_desc">Video memakai data jauh lebih banyak daripada sampul, jadi sampul ditampilkan sebagai gantinya. Lagu tetap diputar.</string>
-    <string name="video_on_mobile_switch">Putar video dengan data seluler</string>
-    <string name="video_on_mobile_switch_desc">Di pemutar Sampul Video. Video memakai data jauh lebih banyak daripada sampul</string>
     <string name="local_music_reason">Alasan: %1$s</string>
     <plurals name="shared_playlist_body">
         <item quantity="other">%1$s, %2$d lagu, dibagikan kepada Anda.</item>
@@ -1414,8 +1412,6 @@
     <string name="whats_new_trending_desc">Tangga lagu dan bagian baru di Beranda menampilkan apa yang populer di tempat Anda.</string>
     <string name="whats_new_keeps_playing_title">Lagu berikutnya <annotation type="accent">sesuai suasana hati Anda</annotation></string>
     <string name="whats_new_keeps_playing_desc">Lagu dari Beranda diikuti lagu lain dengan bahasa dan gaya yang sama, dan musik terus berputar saat daftar selesai.</string>
-    <string name="whats_new_video_art_finder_title"><annotation type="accent">Sampul Video</annotation> menemukan video musik yang asli</string>
-    <string name="whats_new_video_art_finder_desc">Tidak ada lagi cover, versi live, atau video lirik jika video resmi lagu itu tersedia.</string>
     <string name="whats_new_accounts_title"><annotation type="accent">Ganti akun</annotation> dengan sekali ketuk</string>
     <string name="whats_new_accounts_desc">Akun Google yang Anda gunakan untuk masuk tetap tersimpan, jadi Anda bisa berpindah di antaranya.</string>
     <string name="whats_new_queue_swipe_title"><annotation type="accent">Geser ke kanan</annotation> untuk memutar lagu berikutnya</string>
