@@ -498,7 +498,7 @@ fun BottomSheetPlayer(
             !isLive &&
             mediaMetadata?.isEpisode != true
         ) {
-            rememberSongVideo(mediaMetadata)
+            rememberSongVideoOptions(mediaMetadata)?.official
         } else {
             null
         }
