@@ -152,7 +152,7 @@ object VideoArtFinder {
                             contains(row.artist, artist) ||
                             contains(artist, row.title)
                     } &&
-                    (row.length == 0 || row.length in 60..maximumLength)
+                    row.length in 60..maximumLength
             }
 
         fun score(row: MusicVideoRow): Double {
