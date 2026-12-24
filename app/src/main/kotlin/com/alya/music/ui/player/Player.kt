@@ -2650,6 +2650,8 @@ fun BottomSheetPlayer(
                                                         onQualityChange = onClassicVideoQualityChange,
                                                         scaling = classicVideoScaling,
                                                         onScalingChange = onClassicVideoScalingChange,
+                                                        onSwipeNext = { playerConnection.player.seekToNext() },
+                                                        onSwipePrevious = { playerConnection.player.seekToPreviousMediaItem() },
                                                         modifier = Modifier.fillMaxSize(),
                                                     )
                                                 }
