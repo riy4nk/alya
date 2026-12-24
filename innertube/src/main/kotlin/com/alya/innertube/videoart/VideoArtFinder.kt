@@ -142,16 +142,23 @@ object VideoArtFinder {
         val maximumLength =
             if (song.length > 0) max(song.length * 2, song.length + 240) else Int.MAX_VALUE
 
+        // Match the structured artist credit, not a substring of it. The old
+        // contains("Artist", "Different Artist") check admitted unrelated performers.
+        // YouTube Music may list several credited artists, separated by commas, &, +, or "and".
+        fun creditsSongArtist(row: MusicVideoRow): Boolean {
+            val creditedArtists =
+                row.artist.split(Regex("""\\s*(?:,|&|\\+|\\band\\b|\\bfeat\\.?\\b)\\s*"""))
+                    .map(::fold)
+                    .filter { it.isNotBlank() }
+            return artists.any { artist -> fold(artist) in creditedArtists }
+        }
+
         val candidates =
             rows.filter { row ->
                 row.musicVideoType == OMV &&
                     contains(core, row.title) &&
                     "live" in words(row.title) &&
-                    artists.any { artist ->
-                        contains(artist, row.artist) ||
-                            contains(row.artist, artist) ||
-                            contains(artist, row.title)
-                    } &&
+                    creditsSongArtist(row) &&
                     row.length in 60..maximumLength
             }
 
