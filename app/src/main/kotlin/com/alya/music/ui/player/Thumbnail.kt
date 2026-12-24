@@ -306,9 +306,12 @@ fun Thumbnail(
                 // artwork visible while the actual video frames stay hidden. Keep the
                 // optimized offscreen layer for the carousel, but let video surfaces
                 // compose directly into the window.
-                if (artworkContent == null) {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
+                compositingStrategy =
+                    if (artworkContent == null) {
+                        CompositingStrategy.Offscreen
+                    } else {
+                        CompositingStrategy.Auto
+                    }
             }
     ) {
         // Error view
