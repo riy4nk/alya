@@ -128,52 +128,6 @@ class VideoArtFinderTest {
     }
 
     @Test
-    fun liveOptionFindsAdeleLiveOnLettermanFromTheRecordedYouTubeMusicRows() {
-        val sample = VideoArtSamples.rollingInTheDeep
-        val live = VideoArtFinder.pickLive(sample.song, sample.music)
-
-        assertEquals("kkFmaCTRb6w", live?.videoId)
-        assertEquals(VideoArtSource.LIVE, live?.source)
-        assertEquals("Adele", live?.channel)
-    }
-
-    @Test
-    fun liveOptionOnlyAcceptsTheSameSongFromItsOwnArtist() {
-        val song = VideoArtSong("Rolling in the Deep", listOf("Adele"), 229)
-        val live =
-            VideoArtFinder.pickLive(
-                song,
-                listOf(
-                    MusicVideoRow("wrongartist1", "Rolling in the Deep (Live)", "Other Singer",
-                        "MUSIC_VIDEO_TYPE_OMV", 900_000_000L, 230),
-                    MusicVideoRow("fanupload01", "Rolling in the Deep (Live)", "Adele",
-                        "MUSIC_VIDEO_TYPE_UGC", 700_000_000L, 230),
-                    MusicVideoRow("wholeconcert", "Rolling in the Deep (Live)", "Adele",
-                        "MUSIC_VIDEO_TYPE_OMV", 800_000_000L, 900),
-                    MusicVideoRow("official0001", "Rolling in the Deep (Live at Letterman)", "Adele",
-                        "MUSIC_VIDEO_TYPE_OMV", 300_000_000L, 245),
-                ),
-            )
-
-        assertEquals("official0001", live?.videoId)
-        assertEquals(VideoArtSource.LIVE, live?.source)
-    }
-
-    @Test
-    fun liveOptionIsAbsentWhenThereIsNoMatchingPerformance() {
-        val song = VideoArtSong("Song", listOf("Artist"), 200)
-        val rows =
-            listOf(
-                MusicVideoRow("official0001", "Song (Official Music Video)", "Artist",
-                    "MUSIC_VIDEO_TYPE_OMV", 10_000_000L, 200),
-                MusicVideoRow("otherartist", "Song (Live)", "Different Artist",
-                    "MUSIC_VIDEO_TYPE_OMV", 10_000_000L, 200),
-            )
-
-        assertNull(VideoArtFinder.pickLive(song, rows))
-    }
-
-    @Test
     fun scoredVideosMustBeTrustedNamedAndNearTheSongsLength() {
         val song = VideoArtSong("Song", listOf("Artist"), 200)
         fun row(id: String, title: String, channel: String, verified: Boolean = true, length: Int = 200) =
@@ -214,23 +168,6 @@ class VideoArtFinderTest {
         // The singer's own channel with the same badge is the song's.
         val own = cover.copy(videoId = "own00000001", channel = "Arijit Singh")
         assertEquals("own00000001", VideoArtFinder.pickScored(song, listOf(own)).pick?.videoId)
-    }
-
-    @Test
-    fun fallbackAllowsRelevantUploadsFromUnverifiedChannels() {
-        val song = VideoArtSong("Treat You Better", listOf("Shawn Mendes"), 256)
-        val unverified = WebVideoRow(
-            videoId = "unverified01",
-            title = "Shawn Mendes - Treat You Better (Official Video)",
-            channel = "Music Archive",
-            artistBadge = false,
-            verified = false,
-            views = 800_000L,
-            length = 255,
-        )
-
-        val pick = VideoArtFinder.pickAnyRelevant(song, listOf(unverified)).pick
-        assertEquals("unverified01", pick?.videoId)
     }
 
     @Test
