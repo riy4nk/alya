@@ -1545,7 +1545,7 @@ fun BottomSheetPlayer(
                                             containerColor = textButtonColor,
                                             contentColor = iconButtonColor,
                                         ),
-                                    modifier = Modifier.size(42.dp),
+                                    modifier = Modifier.size(if (playerDesign == PlayerDesign.VIDEO) 36.dp else 42.dp),
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.fullscreen),
@@ -1914,7 +1914,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(68.dp)
+                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
                                         .weight(backButtonWeight),
                             ) {
                                 Icon(
@@ -1954,7 +1954,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(68.dp)
+                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
                                         .weight(playPauseWeight)
                                         .focusRequester(focusRequester),
                             ) {
@@ -2006,7 +2006,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(68.dp)
+                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
                                         .weight(nextButtonWeight),
                             ) {
                                 Icon(
@@ -3990,8 +3990,8 @@ private fun FullArtBackground(
                     onVideo = { selectedMode = VideoThemeMode.VIDEO },
                     onLive = { selectedMode = VideoThemeMode.LIVE },
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 56.dp, end = 16.dp),
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 20.dp, end = 16.dp),
                 )
             }
         }
