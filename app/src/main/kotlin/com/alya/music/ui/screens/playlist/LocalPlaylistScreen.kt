@@ -964,8 +964,8 @@ fun LocalPlaylistHeader(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "local-playlist:${playlist.playlist.id}"
-    val currentSongBelongsToQueue = songs.any { it.song.song.id == mediaMetadata?.id }
-    val isCurrentPlaylistPlaying = isPlaying && currentSongBelongsToQueue
+    val currentQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && currentQueueKey == playlistPlaybackKey
     val context = LocalContext.current
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
