@@ -8,7 +8,6 @@ package com.alya.music.ui.player
 
 import com.alya.music.ui.utils.ScrollsFor
 import com.alya.music.utils.loadedBitmap
-import com.alya.music.utils.YTPlayerUtils
 import com.alya.music.ui.utils.titleMarquee
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -367,11 +366,11 @@ fun BottomSheetPlayer(
         }
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
-    val isClassicVideoPlaybackActive by playerConnection.service.isVideoPlaybackActive.collectAsStateWithLifecycle()
     val isKeepScreenOn by rememberPreference(KeepScreenOn, false)
-    // Keep the display awake while the Classic player is showing a counterpart video too.
-    val keepScreenOn =
-        isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO || isClassicVideoPlaybackActive)
+    // Video Art keeps the screen awake whatever the setting says. Every other design is
+    // something to listen to with the phone face down; this one is something to watch,
+    // and it used to go dark mid-video unless the setting had been found and turned on.
+    val keepScreenOn = isPlaying && (isKeepScreenOn || playerDesign == PlayerDesign.VIDEO)
 
     DisposableEffect(playerBackground, playerDesign, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
@@ -480,155 +479,6 @@ fun BottomSheetPlayer(
     val castPosition by castHandler?.castPosition?.collectAsStateWithLifecycle() ?: remember { mutableLongStateOf(0L) }
     val castDuration by castHandler?.castDuration?.collectAsStateWithLifecycle() ?: remember { mutableLongStateOf(0L) }
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
-
-    // Classic exposes the switch only for the pair YouTube Music explicitly returns for this
-    // audio track. There is no title/artist search fallback in this playback path.
-    val classicVideoCounterpart =
-        if (playerDesign == PlayerDesign.CLASSIC && !isLive && mediaMetadata?.isEpisode != true) {
-            rememberClassicVideoCounterpart(mediaMetadata)
-        } else {
-            null
-        }
-    // The VIDEO player resolves the selected cover's own A/V stream; sharing this lookup here
-    // also lets the Classic-mode cleanup distinguish a ready Video cover from an empty one.
-    val videoDesignSongVideo =
-        if (playerDesign == PlayerDesign.VIDEO &&
-            state.isExpanded &&
-            !showInlineLyrics &&
-            !isLive &&
-            mediaMetadata?.isEpisode != true
-        ) {
-            rememberSongVideoOptions(mediaMetadata)?.official
-        } else {
-            null
-        }
-    val classicVideoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsStateWithLifecycle()
-    val isInListenTogetherRoom = listenTogetherRoleState?.value?.let { it != RoomRole.NONE } == true
-    var isResolvingClassicVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
-    // Keep these display preferences while switching songs in the player.
-    var classicVideoQualityName by rememberSaveable {
-        mutableStateOf(ClassicVideoQuality.AUTO.name)
-    }
-    var classicVideoScalingName by rememberSaveable {
-        mutableStateOf(ClassicVideoScaling.FIT.name)
-    }
-    val classicVideoQuality =
-        ClassicVideoQuality.values().firstOrNull { it.name == classicVideoQualityName }
-            ?: ClassicVideoQuality.AUTO
-    val classicVideoScaling =
-        ClassicVideoScaling.values().firstOrNull { it.name == classicVideoScalingName }
-            ?: ClassicVideoScaling.FIT
-    val classicVideoScope = rememberCoroutineScope()
-
-    LaunchedEffect(
-        playerDesign,
-        mediaMetadata?.id,
-        isLive,
-        isCasting,
-        isInListenTogetherRoom,
-        state.isExpanded,
-        showInlineLyrics,
-        classicVideoModeAllowed,
-        classicVideoCounterpart?.videoVideoId,
-        videoDesignSongVideo?.videoId,
-        isClassicVideoPlaybackActive,
-    ) {
-        val videoDesignReady = playerDesign == PlayerDesign.VIDEO && videoDesignSongVideo != null
-        if (
-            isClassicVideoPlaybackActive &&
-            ((playerDesign != PlayerDesign.CLASSIC && !videoDesignReady) ||
-                !state.isExpanded ||
-                showInlineLyrics ||
-                isCasting ||
-                isInListenTogetherRoom ||
-                isLive ||
-                !classicVideoModeAllowed ||
-                (playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart?.songVideoId != mediaMetadata?.id))
-        ) {
-            val restorePosition =
-                if (classicVideoCounterpart?.isTimeMatched == true) {
-                    playerConnection.player.currentPosition.coerceAtLeast(0L)
-                } else {
-                    0L
-                }
-            playerConnection.service.restoreMusicAfterVideo(restorePosition)
-        }
-    }
-
-    val onClassicMusicSelected: () -> Unit = {
-        if (playerConnection.service.isVideoPlaybackActive.value) {
-            // Keep the shared playhead only for a time-matched pair; unmatched cuts return to 00:00.
-            val restorePosition =
-                if (classicVideoCounterpart?.isTimeMatched == true) {
-                    playerConnection.player.currentPosition.coerceAtLeast(0L)
-                } else {
-                    0L
-                }
-            playerConnection.service.restoreMusicAfterVideo(restorePosition)
-        }
-    }
-
-    val resolveClassicVideo: (ClassicVideoQuality) -> Unit = { requestedQuality ->
-        val pair = classicVideoCounterpart
-        classicVideoScope.launch {
-            if (pair == null || isResolvingClassicVideo) return@launch
-            if (!classicVideoModeAllowed || isCasting || isInListenTogetherRoom || isListenTogetherGuest) {
-                Toast.makeText(context, "Video mode is unavailable during Cast, Listen Together or crossfade.", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-
-            isResolvingClassicVideo = true
-            try {
-                // This URL is a progressive MP4 containing the counterpart video's own audio
-                // and picture. The original Music URI is restored only when leaving video mode.
-                val streamUrl =
-                    withContext(Dispatchers.IO) {
-                        YTPlayerUtils.videoWithAudioStreamUrl(
-                            videoId = pair.videoVideoId,
-                            targetHeight = requestedQuality.targetHeight,
-                        )
-                    }
-                if (streamUrl.isNullOrBlank()) {
-                    Toast.makeText(context, "YouTube did not provide a video stream with its own audio. Music is unchanged.", Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-
-                // Re-resolving quality keeps the video playhead. On first switch, carry the
-                // Music position only when YouTube Music says both cuts have matching duration.
-                val currentPosition =
-                    if (playerConnection.service.isVideoPlaybackActive.value || pair.isTimeMatched) {
-                        playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    } else {
-                        0L
-                    }
-                val started =
-                    playerConnection.service.playVideoForCurrentSong(
-                        expectedMediaId = pair.songVideoId,
-                        streamUrl = streamUrl,
-                        positionMs = currentPosition,
-                    )
-                if (!started) {
-                    Toast.makeText(context, "Could not start the official video. Music is unchanged.", Toast.LENGTH_SHORT).show()
-                }
-            } finally {
-                isResolvingClassicVideo = false
-            }
-        }
-    }
-
-    val onClassicVideoSelected: () -> Unit = {
-        resolveClassicVideo(classicVideoQuality)
-    }
-    val onClassicVideoQualityChange: (ClassicVideoQuality) -> Unit = { selectedQuality ->
-        classicVideoQualityName = selectedQuality.name
-        if (playerConnection.service.isVideoPlaybackActive.value) {
-            // Changing quality re-resolves the same counterpart and keeps its own audio track.
-            resolveClassicVideo(selectedQuality)
-        }
-    }
-    val onClassicVideoScalingChange: (ClassicVideoScaling) -> Unit = { selectedScaling ->
-        classicVideoScalingName = selectedScaling.name
-    }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -974,19 +824,14 @@ fun BottomSheetPlayer(
     }
 
     // Also update position when playback state changes (e.g., song change, seek)
-    LaunchedEffect(playbackState, mediaMetadata?.id, isClassicVideoPlaybackActive) {
+    LaunchedEffect(playbackState, mediaMetadata?.id) {
         if (!isCasting) {
             position = playerConnection.player.currentPosition
-            // The cover video is a different media cut: while it is active, its own decoded
-            // duration is authoritative. Music metadata is used only after the original song is
-            // restored, otherwise the seek bar ends early or extends past the video.
-            duration =
-                if (isClassicVideoPlaybackActive) {
-                    playerConnection.player.duration
-                } else {
-                    (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
-                        ?: playerConnection.player.duration
-                }
+            // Prefer the song's known duration (from metadata, available instantly from the restored
+            // queue) so the slider range is right even when restored paused / before the stream
+            // resolves; fall back to the player's duration once it is known.
+            duration = (mediaMetadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L))
+                ?: playerConnection.player.duration
         }
     }
 
@@ -1545,7 +1390,7 @@ fun BottomSheetPlayer(
                                             containerColor = textButtonColor,
                                             contentColor = iconButtonColor,
                                         ),
-                                    modifier = Modifier.size(if (playerDesign == PlayerDesign.VIDEO) 36.dp else 42.dp),
+                                    modifier = Modifier.size(42.dp),
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.fullscreen),
@@ -1914,7 +1759,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
+                                        .height(68.dp)
                                         .weight(backButtonWeight),
                             ) {
                                 Icon(
@@ -1954,7 +1799,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
+                                        .height(68.dp)
                                         .weight(playPauseWeight)
                                         .focusRequester(focusRequester),
                             ) {
@@ -2006,7 +1851,7 @@ fun BottomSheetPlayer(
                                     ),
                                 modifier =
                                     Modifier
-                                        .height(if (playerDesign == PlayerDesign.VIDEO) 56.dp else 68.dp)
+                                        .height(68.dp)
                                         .weight(nextButtonWeight),
                             ) {
                                 Icon(
@@ -2623,41 +2468,6 @@ fun BottomSheetPlayer(
                                         modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                         isPlayerExpanded = isExpandedProvider,
                                         isListenTogetherGuest = isListenTogetherGuest,
-                                        headerContent = {
-                                            if (playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart != null) {
-                                                ClassicPlaybackModeSelector(
-                                                    isVideoMode = isClassicVideoPlaybackActive,
-                                                    isLoading = isResolvingClassicVideo,
-                                                    enabled = classicVideoModeAllowed &&
-                                                        !isCasting &&
-                                                        !isInListenTogetherRoom &&
-                                                        !isListenTogetherGuest,
-                                                    onMusic = onClassicMusicSelected,
-                                                    onVideo = onClassicVideoSelected,
-                                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
-                                                )
-                                            }
-                                        },
-                                        reserveHeaderSpace =
-                                            playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart != null,
-                                        artworkContent =
-                                            if (playerDesign == PlayerDesign.CLASSIC && isClassicVideoPlaybackActive) {
-                                                {
-                                                    ClassicCounterpartVideoSurface(
-                                                        player = playerConnection.player,
-                                                        resetKey = classicVideoCounterpart?.videoVideoId.orEmpty(),
-                                                        quality = classicVideoQuality,
-                                                        onQualityChange = onClassicVideoQualityChange,
-                                                        scaling = classicVideoScaling,
-                                                        onScalingChange = onClassicVideoScalingChange,
-                                                        onSwipeNext = { playerConnection.player.seekToNext() },
-                                                        onSwipePrevious = { playerConnection.player.seekToPreviousMediaItem() },
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
                                     )
                                 }
                             }
@@ -3862,103 +3672,78 @@ private fun FullArtPortrait(
     controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit,
 ) {
     val video = design == PlayerDesign.VIDEO
-    if (video) {
-        val page = MaterialTheme.colorScheme.background
-        var fullVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
-        Box(
-            modifier = Modifier.fillMaxSize().background(page),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                        .padding(bottom = bottomPadding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    mediaMetadata?.let { controlsContent(it) }
-                    Spacer(Modifier.height(18.dp))
-                }
-            }
-            // Keep exactly one VideoStage/ExoPlayer surface alive while changing its size.
-            VideoStage(
-                song = mediaMetadata,
-                playerConnection = playerConnection,
-                background = if (fullVideo) Color.Black else page,
-                modifier = if (fullVideo) {
-                    Modifier.fillMaxSize()
-                } else {
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                }.align(Alignment.TopCenter),
-                showModeSelector = !fullVideo,
-                onVideoTap = { fullVideo = !fullVideo },
-            )
-            SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-        }
-
-        // On mobile data the artwork stands in for the video, and the listener is told once
-        // that they can have the video anyway.
-        val onMobile = rememberOnMobileData()
-        val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
-        val (asked, setAsked) = rememberPreference(VideoOnMobileAskedKey, defaultValue = false)
-        if (onMobile && !videoOnMobile && !asked) {
-            MobileDataVideoDialog(onDismiss = { setAsked(true) })
-        }
-    } else {
-        Box(
-            modifier = Modifier
+    Box(
+        modifier =
+            Modifier
                 .fillMaxSize()
                 .animateContentSize()
                 .doubleTapToSeek(playerSeeker, isRtlLayout, enabled = !isListenTogetherGuest),
-        ) {
+    ) {
+        if (video) {
+            val page = MaterialTheme.colorScheme.background
+            Box(Modifier.fillMaxSize().background(page))
+            VideoStage(
+                song = mediaMetadata,
+                playerConnection = playerConnection,
+                background = page,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(VideoStageShare),
+            )
+            // On mobile data the artwork stands in for the video, and the listener is told once
+            // that they can have the video anyway.
+            val onMobile = rememberOnMobileData()
+            val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
+            val (asked, setAsked) = rememberPreference(VideoOnMobileAskedKey, defaultValue = false)
+            if (onMobile && !videoOnMobile && !asked) {
+                MobileDataVideoDialog(onDismiss = { setAsked(true) })
+            }
+        } else {
             FullArtBackground(song = mediaMetadata, design = design, modifier = Modifier.fillMaxSize())
-            SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-            val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
-            val headerStyle = MaterialTheme.typography.titleMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f))
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
+        }
+        SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
+        // "Now Playing" + source header centred at the top, over the picture (same as the classic
+        // ThumbnailHeader, white with shadows for readability).
+        val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
+        val headerStyle = MaterialTheme.typography.titleMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f))
+        val headerColor = if (video) Color.White else textColor
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
                     .padding(top = 14.dp, start = 48.dp, end = 48.dp),
-            ) {
+        ) {
+            Text(
+                text = stringResource(R.string.now_playing),
+                style = headerStyle,
+                fontWeight = FontWeight.Bold,
+                color = headerColor,
+            )
+            val playingFrom = queueTitle ?: mediaMetadata?.album?.title
+            if (!playingFrom.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.now_playing),
+                    text = playingFrom,
                     style = headerStyle,
-                    fontWeight = FontWeight.Bold,
-                    color = textColor,
+                    color = headerColor.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    modifier = Modifier.titleMarquee(),
                 )
-                val playingFrom = queueTitle ?: mediaMetadata?.album?.title
-                if (!playingFrom.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = playingFrom,
-                        style = headerStyle,
-                        color = textColor.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        modifier = Modifier.titleMarquee(),
-                    )
-                }
             }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                     .padding(bottom = bottomPadding),
-            ) {
-                mediaMetadata?.let { controlsContent(it) }
-                Spacer(Modifier.height(30.dp))
+        ) {
+            mediaMetadata?.let {
+                controlsContent(it)
             }
+            Spacer(Modifier.height(30.dp))
         }
     }
 }
@@ -3980,25 +3765,7 @@ private fun FullArtBackground(
     // instead of towards the bottom.
     horizontal: Boolean = false,
 ) {
-    val videoOptions = if (design == PlayerDesign.VIDEO) rememberSongVideoOptions(song) else null
-    // Video is the defining experience of this design; Song is an explicit alternative.
-    var selectedMode by remember(song?.id, videoOptions?.official?.videoId, videoOptions?.live?.videoId) {
-        mutableStateOf(
-            when {
-                videoOptions?.official != null -> VideoThemeMode.VIDEO
-                videoOptions?.live != null -> VideoThemeMode.LIVE
-                else -> VideoThemeMode.SONG
-            },
-        )
-    }
-    val selectedVideo =
-        when (selectedMode) {
-            VideoThemeMode.SONG -> null
-            VideoThemeMode.VIDEO -> videoOptions?.official
-            VideoThemeMode.LIVE -> videoOptions?.live
-        }
-    val playerConnection = LocalPlayerConnection.current
-    Box(modifier = modifier.videoTrackSwipe(playerConnection, enabled = design == PlayerDesign.VIDEO && selectedVideo == null)) {
+    Box(modifier = modifier) {
         AsyncImage(
             model = song?.thumbnailUrl,
             contentDescription = null,
@@ -4006,23 +3773,12 @@ private fun FullArtBackground(
             modifier = Modifier.fillMaxSize(),
         )
         if (design == PlayerDesign.VIDEO) {
-            if (videoOptions != null && playerConnection != null) {
-                selectedVideo?.let { video ->
-                    key(video.videoId, video.streamUrl, video.audioStreamUrl) {
-                        VideoArt(video, playerConnection, Modifier.fillMaxSize())
-                    }
+            val video = rememberSongVideo(song)
+            val playerConnection = LocalPlayerConnection.current
+            if (video != null && playerConnection != null) {
+                key(video.streamUrl) {
+                    VideoArt(video, playerConnection, Modifier.fillMaxSize())
                 }
-                VideoThemeModeSelector(
-                    activeMode = selectedMode,
-                    hasVideo = videoOptions.official != null,
-                    hasLive = videoOptions.live != null,
-                    onSong = { selectedMode = VideoThemeMode.SONG },
-                    onVideo = { selectedMode = VideoThemeMode.VIDEO },
-                    onLive = { selectedMode = VideoThemeMode.LIVE },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 20.dp, end = 16.dp),
-                )
             }
         }
         val stops = arrayOf(
@@ -4046,6 +3802,7 @@ private fun FullArtBackground(
         )
     }
 }
+
 /* ---------- CASSETTE retro controls (chunky 3D keys, cream + ink, dynamic accent) ---------- */
 
 private val RetroCream = Color(0xFFF2E7D0)
