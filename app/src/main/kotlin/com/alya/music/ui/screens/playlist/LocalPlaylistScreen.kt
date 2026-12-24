@@ -963,6 +963,9 @@ fun LocalPlaylistHeader(
 ) {
     val navController = LocalNavController.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "local-playlist:${playlist.playlist.id}"
+    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
     val context = LocalContext.current
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
