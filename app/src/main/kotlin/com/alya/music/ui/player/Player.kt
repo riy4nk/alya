@@ -3868,53 +3868,40 @@ private fun FullArtPortrait(
         Box(
             modifier = Modifier.fillMaxSize().background(page),
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(page)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // YouTube Music-style portrait layout: one true 16:9 video viewport,
-            // followed by the song information and player controls in their own space.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
-            ) {
-                VideoStage(
-                    song = mediaMetadata,
-                    playerConnection = playerConnection,
-                    background = page,
-                    modifier = Modifier.fillMaxSize(),
-                    showModeSelector = true,
-                    onVideoTap = { fullVideo = !fullVideo },
-                )
-                SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-            }
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                    .padding(bottom = bottomPadding),
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.weight(1f))
-                mediaMetadata?.let { controlsContent(it) }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .padding(bottom = bottomPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    mediaMetadata?.let { controlsContent(it) }
+                    Spacer(Modifier.height(18.dp))
+                }
             }
-        }
-        if (fullVideo) {
+            // Keep exactly one VideoStage/ExoPlayer surface alive while changing its size.
             VideoStage(
                 song = mediaMetadata,
                 playerConnection = playerConnection,
-                background = Color.Black,
-                modifier = Modifier.fillMaxSize(),
-                showModeSelector = false,
-                onVideoTap = { fullVideo = false },
+                background = if (fullVideo) Color.Black else page,
+                modifier = if (fullVideo) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                }.align(Alignment.TopCenter),
+                showModeSelector = !fullVideo,
+                onVideoTap = { fullVideo = !fullVideo },
             )
-        }
+            SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
         }
 
         // On mobile data the artwork stands in for the video, and the listener is told once
