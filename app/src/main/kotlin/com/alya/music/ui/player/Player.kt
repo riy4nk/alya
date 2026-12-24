@@ -3862,79 +3862,100 @@ private fun FullArtPortrait(
     controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit,
 ) {
     val video = design == PlayerDesign.VIDEO
-    Box(
-        modifier =
-            Modifier
+    if (video) {
+        val page = MaterialTheme.colorScheme.background
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(page)
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // YouTube Music-style portrait layout: one true 16:9 video viewport,
+            // followed by the song information and player controls in their own space.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            ) {
+                VideoStage(
+                    song = mediaMetadata,
+                    playerConnection = playerConnection,
+                    background = page,
+                    modifier = Modifier.fillMaxSize(),
+                    showModeSelector = true,
+                )
+                SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .padding(bottom = bottomPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.weight(1f))
+                mediaMetadata?.let { controlsContent(it) }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+
+        // On mobile data the artwork stands in for the video, and the listener is told once
+        // that they can have the video anyway.
+        val onMobile = rememberOnMobileData()
+        val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
+        val (asked, setAsked) = rememberPreference(VideoOnMobileAskedKey, defaultValue = false)
+        if (onMobile && !videoOnMobile && !asked) {
+            MobileDataVideoDialog(onDismiss = { setAsked(true) })
+        }
+    } else {
+        Box(
+            modifier = Modifier
                 .fillMaxSize()
                 .animateContentSize()
                 .doubleTapToSeek(playerSeeker, isRtlLayout, enabled = !isListenTogetherGuest),
-    ) {
-        if (video) {
-            val page = MaterialTheme.colorScheme.background
-            Box(Modifier.fillMaxSize().background(page))
-            VideoStage(
-                song = mediaMetadata,
-                playerConnection = playerConnection,
-                background = page,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(VideoStageShare),
-                showModeSelector = true,
-            )
-            // On mobile data the artwork stands in for the video, and the listener is told once
-            // that they can have the video anyway.
-            val onMobile = rememberOnMobileData()
-            val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
-            val (asked, setAsked) = rememberPreference(VideoOnMobileAskedKey, defaultValue = false)
-            if (onMobile && !videoOnMobile && !asked) {
-                MobileDataVideoDialog(onDismiss = { setAsked(true) })
-            }
-        } else {
+        ) {
             FullArtBackground(song = mediaMetadata, design = design, modifier = Modifier.fillMaxSize())
-        }
-        SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
-        // "Now Playing" + source header centred at the top, over the picture (same as the classic
-        // ThumbnailHeader, white with shadows for readability).
-        val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
-        val headerStyle = MaterialTheme.typography.titleMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f))
-        val headerColor = if (video) Color.White else textColor
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
+            SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
+            val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
+            val headerStyle = MaterialTheme.typography.titleMedium.copy(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
                     .padding(top = 14.dp, start = 48.dp, end = 48.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.now_playing),
-                style = headerStyle,
-                fontWeight = FontWeight.Bold,
-                color = headerColor,
-            )
-            val playingFrom = queueTitle ?: mediaMetadata?.album?.title
-            if (!playingFrom.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
+            ) {
                 Text(
-                    text = playingFrom,
+                    text = stringResource(R.string.now_playing),
                     style = headerStyle,
-                    color = headerColor.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    modifier = Modifier.titleMarquee(),
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
                 )
+                val playingFrom = queueTitle ?: mediaMetadata?.album?.title
+                if (!playingFrom.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = playingFrom,
+                        style = headerStyle,
+                        color = textColor.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        modifier = Modifier.titleMarquee(),
+                    )
+                }
             }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                     .padding(bottom = bottomPadding),
-        ) {
-            mediaMetadata?.let {
-                controlsContent(it)
+            ) {
+                mediaMetadata?.let { controlsContent(it) }
+                Spacer(Modifier.height(30.dp))
             }
-            Spacer(Modifier.height(30.dp))
         }
     }
 }
