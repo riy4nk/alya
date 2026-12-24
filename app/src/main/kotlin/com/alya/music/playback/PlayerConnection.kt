@@ -262,21 +262,16 @@ class PlayerConnection(
         }
     }
 
-    /** Pause or resume this playlist when its queue is already active; otherwise start it. */
+    /** Pause or resume only when this exact playlist queue is active; otherwise start it. */
     fun playOrToggleQueue(
         queue: Queue,
         currentSongBelongsToQueue: Boolean = false,
         isCurrentlyPlaying: Boolean? = null,
     ) {
+        // A matching song ID is not enough: the same track can occur in different playlists.
         val key = queue.playbackKey
-        // Playlist pages can be different views of the same songs (for example, two
-        // Liked pages). Queue keys alone made one page show a stale Play/Pause state.
-        // If the current track is part of this list, control the real player explicitly:
-        // this avoids a UI click merely flipping an icon while playback keeps running.
-        if (currentSongBelongsToQueue) {
+        if (key != null && service.currentQueueKey.value == key) {
             if (isCurrentlyPlaying == true) pause() else play()
-        } else if (key != null && service.currentQueueKey.value == key) {
-            togglePlayPause()
         } else {
             playQueue(queue)
         }
