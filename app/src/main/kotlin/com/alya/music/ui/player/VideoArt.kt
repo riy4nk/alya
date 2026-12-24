@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -407,12 +408,28 @@ fun VideoArt(
     var scaling by remember(video.videoId, video.maxHeight) { mutableStateOf(ClassicVideoScaling.FIT) }
     val currentMediaId = playerConnection.player.currentMediaItem?.mediaId
     var startedForVideo by remember(video.videoId, currentMediaId) { mutableStateOf(false) }
+    var retryCount by remember(video.videoId, currentMediaId, quality) { mutableIntStateOf(0) }
     val serviceVideoActive by playerConnection.service.isVideoPlaybackActive.collectAsState()
     val videoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsState()
+    val videoPlaybackFailures by playerConnection.service.videoPlaybackFailures.collectAsState()
+    var handledFailureVersion by remember(video.videoId, currentMediaId) {
+        mutableLongStateOf(videoPlaybackFailures)
+    }
 
-    LaunchedEffect(video.videoId, currentMediaId, quality, videoModeAllowed) {
+    LaunchedEffect(video.videoId, currentMediaId, quality, videoModeAllowed, videoPlaybackFailures) {
         if (!videoModeAllowed) return@LaunchedEffect
         val expectedMediaId = currentMediaId ?: return@LaunchedEffect
+        val retrying = videoPlaybackFailures != handledFailureVersion
+        if (retrying) {
+            handledFailureVersion = videoPlaybackFailures
+            if (retryCount >= VIDEO_TRIES) {
+                Timber.tag("VideoArt").w("Video cover retries exhausted for ${video.videoId}; keeping album artwork")
+                return@LaunchedEffect
+            }
+            delay(VIDEO_RETRY_MS)
+        }
+        if (retryCount >= VIDEO_TRIES) return@LaunchedEffect
+        retryCount += 1
         // Keep the Music timestamp only for a time-matched Song/Video pair. A different
         // cut starts at 00:00; changing quality on an already-playing video keeps its position.
         val positionMs =
@@ -425,12 +442,14 @@ fun VideoArt(
             }
 
         val streams =
-            if (quality == ClassicVideoQuality.AUTO) {
+            if (quality == ClassicVideoQuality.AUTO && !retrying) {
                 YTPlayerUtils.VideoStreamSources(
                     videoUrl = video.streamUrl,
                     audioUrl = video.audioStreamUrl,
                 )
             } else {
+                // Refresh expiring URLs after a decoder/network failure instead of retrying
+                // the same stale address. Quality changes also resolve the requested variant.
                 withContext(Dispatchers.IO) {
                     YTPlayerUtils.videoWithAudioStreamSources(
                         videoId = video.videoId,
