@@ -132,6 +132,14 @@ class VideoCounterpartTest {
     }
 
     @Test
+    fun onlyTimeMatchedCutsKeepTheSamePlaybackPosition() {
+        assertEquals(true, pair().copy(songDurationSeconds = 222, videoDurationSeconds = 225).isTimeMatched)
+        assertEquals(false, pair().copy(songDurationSeconds = 222, videoDurationSeconds = 226).isTimeMatched)
+        assertEquals(false, pair().copy(videoDurationSeconds = null).isTimeMatched)
+        assertEquals(false, pair().copy(songDurationSeconds = 0, videoDurationSeconds = 0).isTimeMatched)
+    }
+
+    @Test
     fun counterpartIsRequired() {
         val wrapper = pair().copy(counterpart = emptyList())
         assertNull(NextPage.videoCounterpart(wrapper, "audio000001"))
