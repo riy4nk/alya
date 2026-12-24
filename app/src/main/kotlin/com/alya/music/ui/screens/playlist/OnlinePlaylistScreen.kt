@@ -139,7 +139,6 @@ fun OnlinePlaylistScreen(
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val playlistPlaybackKey = playlist?.id?.let { "youtube-playlist:$it" }
@@ -313,7 +312,7 @@ fun OnlinePlaylistScreen(
                                         onClick = {
                                             if (inSelectMode) {
                                                 onCheckedChange(songItem.id !in selection)
-                                            } else if (songItem.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
+                                            } else if (songItem.id == mediaMetadata?.id) {
                                                 playerConnection.togglePlayPause()
                                             } else {
                                                 playerConnection.playQueue(
