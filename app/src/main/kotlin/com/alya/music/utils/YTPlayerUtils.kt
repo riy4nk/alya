@@ -502,12 +502,7 @@ object YTPlayerUtils {
         maxHeight: Int = 720,
     ): String? =
         withContext(Dispatchers.IO) {
-            // Ask the high-quality clients first. The iOS Producer client is a deliberate
-            // last resort: it commonly exposes a progressive 360p MP4 (itag 18) with both
-            // picture and AAC audio, even when the other clients expose only split DASH tracks.
-            // Keeping it last preserves quality while ensuring the cover can still play on
-            // videos for which YouTube withholds a muxed stream from the higher-quality clients.
-            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
                 val response =
                     YouTube.player(videoId, null, client, null, null)
                         .onFailure { Timber.tag(logTag).d("video: ${client.clientName} refused: ${it.message}") }
@@ -528,178 +523,6 @@ object YTPlayerUtils {
                         ?: continue
                 val url = format.url?.takeIf { it.isNotBlank() } ?: continue
                 Timber.tag(logTag).d("video: ${format.height}p from ${client.clientName}")
-                return@withContext url
-            }
-            null
-        }
-
-    /**
-     * A YouTube video can arrive as one progressive file, or as separate adaptive
-     * picture and sound files. Both URLs below always come from the same video response,
-     * so the playback service can merge them without borrowing the song's audio.
-     */
-    data class VideoStreamSources(
-        val videoUrl: String,
-        val audioUrl: String? = null,
-    )
-
-    /**
-     * Resolve the original video's own audio and picture for the Video player design.
-     *
-     * Prefer one progressive MP4 when YouTube provides it. Otherwise select an H.264
-     * MP4 video track and an AAC MP4 audio track from the same Player response. The
-     * playback service merges those two tracks into one media item, keeping the queue
-     * entry and its identity unchanged.
-     */
-    internal fun selectVideoStreamSources(
-        streaming: PlayerResponse.StreamingData,
-        maxHeight: Int = 720,
-        targetHeight: Int? = null,
-    ): VideoStreamSources? {
-        fun chooseVideoFormat(
-            formats: List<PlayerResponse.StreamingData.Format>,
-        ): PlayerResponse.StreamingData.Format? =
-            if (targetHeight == null) {
-                formats.maxByOrNull { it.height ?: 0 }
-            } else {
-                formats.minWithOrNull(
-                    compareBy<PlayerResponse.StreamingData.Format> {
-                        kotlin.math.abs((it.height ?: 0) - targetHeight)
-                    }.thenByDescending { it.height ?: 0 },
-                )
-            }
-
-        // A muxed file is the simplest and most reliable source when available.
-        val muxed =
-            streaming.formats
-                .orEmpty()
-                .filter { format ->
-                    !format.isAudio &&
-                        (format.height ?: 0) in 1..maxHeight &&
-                        format.mimeType.startsWith("video/mp4") &&
-                        "avc1" in format.mimeType &&
-                        "mp4a" in format.mimeType &&
-                        format.audioQuality != null &&
-                        (format.audioChannels ?: 0) > 0 &&
-                        format.audioTrack?.isAutoDubbed != true &&
-                        !format.url.isNullOrBlank()
-                }
-        chooseVideoFormat(muxed)?.url?.takeIf { it.isNotBlank() }?.let { url ->
-            return VideoStreamSources(videoUrl = url)
-        }
-
-        // Many YouTube responses expose adaptive DASH tracks instead of a muxed
-        // file. Pair only direct MP4/H.264 video with direct MP4/AAC audio from
-        // this exact response; never pair it with the song's separate Music stream.
-        val adaptiveVideo =
-            streaming.adaptiveFormats.filter { format ->
-                !format.isAudio &&
-                    (format.height ?: 0) in 1..maxHeight &&
-                    format.mimeType.startsWith("video/mp4") &&
-                    "avc1" in format.mimeType &&
-                    !format.url.isNullOrBlank()
-            }
-        val adaptiveAudio =
-            streaming.adaptiveFormats.filter { format ->
-                format.isAudio &&
-                    format.mimeType.startsWith("audio/mp4") &&
-                    "mp4a" in format.mimeType &&
-                    format.audioTrack?.isAutoDubbed != true &&
-                    !format.url.isNullOrBlank()
-            }
-        val video = chooseVideoFormat(adaptiveVideo) ?: return null
-        val audio = adaptiveAudio.maxByOrNull { it.averageBitrate ?: it.bitrate } ?: return null
-        val videoUrl = video.url?.takeIf { it.isNotBlank() } ?: return null
-        val audioUrl = audio.url?.takeIf { it.isNotBlank() } ?: return null
-        return VideoStreamSources(videoUrl = videoUrl, audioUrl = audioUrl)
-    }
-
-    suspend fun videoWithAudioStreamSources(
-        videoId: String,
-        maxHeight: Int = 720,
-        targetHeight: Int? = null,
-    ): VideoStreamSources? =
-        withContext(Dispatchers.IO) {
-            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
-                val response =
-                    YouTube.player(videoId, null, client, null, null)
-                        .onFailure { Timber.tag(logTag).d("Video Art: ${client.clientName} refused: ${it.message}") }
-                        .getOrNull()
-                        ?: continue
-                if (response.playabilityStatus.status != "OK") continue
-                val streaming = response.streamingData ?: continue
-                val sources = selectVideoStreamSources(streaming, maxHeight, targetHeight) ?: continue
-                Timber.tag(logTag).d(
-                    if (sources.audioUrl == null) {
-                        "Video Art: selected muxed MP4 from ${client.clientName}"
-                    } else {
-                        "Video Art: selected separate video + original AAC audio from ${client.clientName}"
-                    },
-                )
-                return@withContext sources
-            }
-            null
-        }
-
-    /**
-     * Resolve a progressive MP4 that carries its own picture and audio for Classic's
-     * YouTube Music counterpart mode. This is deliberately separate from [videoStreamUrl],
-     * which selects silent adaptive video-only formats for background artwork.
-     *
-     * YouTube does not expose a muxed file for every video. When none is available, this returns
-     * null and the player stays on Music rather than pairing the picture with another song's
-     * audio. Adaptive DASH merging can be added separately without weakening that guarantee.
-     */
-    suspend fun videoWithAudioStreamUrl(
-        videoId: String,
-        maxHeight: Int = 720,
-        targetHeight: Int? = null,
-    ): String? =
-        withContext(Dispatchers.IO) {
-            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
-                val response =
-                    YouTube.player(videoId, null, client, null, null)
-                        .onFailure { Timber.tag(logTag).d("counterpart A/V: ${client.clientName} refused: ${it.message}") }
-                        .getOrNull()
-                        ?: continue
-                if (response.playabilityStatus.status != "OK") continue
-
-                // Keep only progressive MP4 files that contain BOTH tracks in the same resource.
-                // Never fall back to the Music song's audio or a silent adaptive video-only stream.
-                val candidates =
-                    response.streamingData
-                        ?.formats
-                        .orEmpty()
-                        .filter { candidate ->
-                            !candidate.isAudio &&
-                                (candidate.height ?: 0) in 1..maxHeight &&
-                                candidate.mimeType.startsWith("video/mp4") &&
-                                "avc1" in candidate.mimeType &&
-                                "mp4a" in candidate.mimeType &&
-                                candidate.audioQuality != null &&
-                                (candidate.audioChannels ?: 0) > 0 &&
-                                candidate.audioTrack?.isAutoDubbed != true &&
-                                !candidate.url.isNullOrBlank()
-                        }
-                val format =
-                    if (targetHeight == null) {
-                        candidates.maxByOrNull { it.height ?: 0 }
-                    } else {
-                        // A requested resolution is a preference, not a reason to lose playback:
-                        // choose the nearest available muxed resolution under the 720p ceiling.
-                        candidates.minWithOrNull(
-                            compareBy<com.alya.innertube.models.response.PlayerResponse.StreamingData.Format> {
-                                kotlin.math.abs((it.height ?: 0) - targetHeight)
-                            }.thenByDescending { it.height ?: 0 },
-                        )
-                    } ?: continue
-
-                val url = format.url?.takeIf { it.isNotBlank() } ?: continue
-                Timber.tag(logTag).d(
-                    "counterpart A/V: selected ${format.height}p progressive MP4" +
-                        (targetHeight?.let { " (requested ${it}p)" } ?: " (Auto)") +
-                        " from ${client.clientName}",
-                )
                 return@withContext url
             }
             null
@@ -1123,11 +946,16 @@ object YTPlayerUtils {
             if (streamPlayerResponse?.playabilityStatus?.status == "OK") {
                 Timber.tag(logTag).d("Player response status OK for client: ${if (clientIndex == -1) MAIN_CLIENT.clientName else STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
 
-                // Keep the authenticated InnerTube response as the primary source.
-                // NewPipe StreamInfo is used lazily by findUrlOrNull only when this response
-                // cannot provide a usable stream URL; avoid a second full extraction on every song.
+                // Skip NewPipe for age-restricted content (NewPipe doesn't use our auth)
                 val progressiveClient = clientIndex >= 0 && STREAM_FALLBACK_CLIENTS[clientIndex].progressiveOnly
-                val responseToUse = streamPlayerResponse
+                val responseToUse = if (wasOriginallyAgeRestricted || progressiveClient) {
+                    Timber.tag(logTag).d("Skipping NewPipe for age-restricted content")
+                    streamPlayerResponse
+                } else {
+                    // Try to get streams using newPipePlayer method
+                    val newPipeResponse = YouTube.newPipePlayer(videoId, streamPlayerResponse)
+                    newPipeResponse ?: streamPlayerResponse
+                }
 
                 if (audioConfig == null) {
                     audioConfig = responseToUse.playerConfig?.audioConfig
