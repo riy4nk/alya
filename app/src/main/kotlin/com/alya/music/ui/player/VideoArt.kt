@@ -11,17 +11,13 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -35,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -48,12 +43,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,6 +69,7 @@ import coil3.compose.AsyncImage
 import com.alya.innertube.YouTube
 import com.alya.innertube.videoart.VideoArtFinder
 import com.alya.innertube.videoart.VideoArtSong
+import com.alya.innertube.videoart.VideoArtText
 import com.alya.music.R
 import com.alya.music.constants.VideoOnMobileKey
 import com.alya.music.models.MediaMetadata
@@ -86,10 +78,9 @@ import com.alya.music.ui.component.DefaultDialog
 import com.alya.music.utils.YTPlayerUtils
 import com.alya.music.utils.dataStore
 import com.alya.music.utils.rememberPreference
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -98,6 +89,7 @@ import kotlinx.coroutines.isActive
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -111,26 +103,11 @@ data class SongVideo(
     val videoId: String,
     val streamUrl: String,
     val synced: Boolean,
-    val maxHeight: Int = 720,
-    val audioStreamUrl: String? = null,
 )
-
-data class SongVideoOptions(
-    val official: SongVideo?,
-    val live: SongVideo?,
-) {
-    val default: SongVideo? get() = official ?: live
-}
-
-internal enum class VideoThemeMode {
-    SONG,
-    VIDEO,
-    LIVE,
-}
 
 /** Looked up once per song and remembered, a song with no video included. */
 private object SongVideos {
-    private class Found(val options: SongVideoOptions?, val at: Long)
+    private class Found(val video: SongVideo?, val at: Long)
 
     private val known = LruCache<String, Found>(200)
 
@@ -140,19 +117,28 @@ private object SongVideos {
     /** "No video" may only mean the connection dropped, so that is asked again soon. */
     private const val KEEP_NONE_MS = 2 * 60 * 1000L
 
+    /** How far apart a song and its video may be in length and still be the same cut. */
+    private const val SAME_CUT_SECONDS = 3
+
+    /** How many YouTube Music results are looked through for the song's own music video. */
+    private const val CANDIDATES = VideoArtFinder.MUSIC_CANDIDATES
+
+    /** How many everyday YouTube results are looked through when YouTube Music has none. */
+    private const val WEB_CANDIDATES = VideoArtFinder.WEB_CANDIDATES
+
     /**
      * Lookups run on their own, not on the screen asking: the player lays itself out again as it
      * opens, and an answer cut short there would otherwise be taken for "no video". The preview
      * and the player asking at once share one lookup.
      */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val pending = HashMap<String, Deferred<SongVideoOptions?>>()
+    private val pending = HashMap<String, Deferred<SongVideo?>>()
 
-    suspend fun forSong(song: MediaMetadata, maxHeight: Int): SongVideoOptions? {
+    suspend fun forSong(song: MediaMetadata, maxHeight: Int): SongVideo? {
         val key = "${song.id}@$maxHeight"
         known.get(key)?.let { found ->
             val age = SystemClock.elapsedRealtime() - found.at
-            if (age < if (found.options == null) KEEP_NONE_MS else KEEP_MS) return found.options
+            if (age < if (found.video == null) KEEP_NONE_MS else KEEP_MS) return found.video
         }
         val lookup =
             synchronized(pending) {
@@ -168,115 +154,52 @@ private object SongVideos {
         return lookup.await()
     }
 
-    private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideoOptions? {
-        val artistNames = song.artists.map { it.name }.filter { it.isNotBlank() }
-        val liveQuery = "${song.title} ${artistNames.firstOrNull().orEmpty()} live".trim()
-        val liveRows = YouTube.videoArtMusicRows(liveQuery)
-            .onFailure { Timber.tag("VideoArt").w(it, "Could not look up live performance for ${song.id}") }
-            .getOrDefault(emptyList())
-        val livePick =
-            VideoArtFinder.pickLive(
+    private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
+        // A song that is itself a video already is the picture to show, and its own sound.
+        if (song.isVideoSong) {
+            val url = YTPlayerUtils.videoStreamUrl(song.id, maxHeight) ?: return null
+            return SongVideo(song.id, url, synced = true)
+        }
+
+        // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
+        // the song's picture. YouTube Music's official videos first, then everyday YouTube, then
+        // the artist's own lyric video as a last resort (VideoArtFinder has the rules).
+        if (song.title.isBlank()) return null
+        val length = song.duration.coerceAtLeast(0)
+        val found =
+            VideoArtFinder.find(
                 VideoArtSong(
                     title = song.title,
-                    artists = artistNames,
-                    length = song.duration.coerceAtLeast(0),
+                    artists = VideoArtText.splitArtists(song.artists.map { it.name }),
+                    length = length,
                 ),
-                liveRows,
-            )
-
-        // A song that is itself a video already is the official video source.
-        val counterpart =
-            if (song.isVideoSong) {
-                null
-            } else {
-                YouTube.videoCounterpart(song.id)
-                    .onFailure { Timber.tag("VideoArt").w(it, "Could not resolve Song/Video pair for ${song.id}") }
-                    .getOrNull()
-                    ?.takeIf { it.songVideoId == song.id }
-            }
-        val officialVideoId = if (song.isVideoSong) song.id else counterpart?.videoVideoId
-        val pairedVideo =
-            officialVideoId?.let { videoId ->
-                // Prefer YouTube Music's explicit Song/Video pair when it is playable.
-                val streams =
-                    YTPlayerUtils.videoWithAudioStreamSources(
-                        videoId = videoId,
-                        maxHeight = maxHeight,
-                    )
-                streams?.let {
-                    SongVideo(
-                        videoId = videoId,
-                        streamUrl = it.videoUrl,
-                        synced = song.isVideoSong || counterpart?.isTimeMatched == true,
-                        maxHeight = maxHeight,
-                        audioStreamUrl = it.audioUrl,
-                    )
-                }
-            }
-
-        // A normal YouTube Music track is not guaranteed to have a native Song/Video pair.
-        // Search by title, credited artist and duration as a fallback, first in YouTube Music's
-        // Videos filter and then on regular YouTube through the existing trusted-channel scorer.
-        // The finder rejects covers, unrelated uploads and Live rows here; Live remains a
-        // separate explicit choice below. Search matches are not time-synchronised to the song.
-        val discoveredVideo =
-            if (pairedVideo != null) {
-                null
-            } else {
-                val query = "${song.title} ${artistNames.joinToString(" ")}".trim()
-                val rows =
-                    YouTube.videoArtWebRows(query)
-                        .onFailure { Timber.tag("VideoArt").w(it, "YouTube video fallback failed for ${song.id}") }
-                        .getOrDefault(emptyList())
-                val pick =
-                    VideoArtFinder.pickAnyRelevant(
-                        song = VideoArtSong(
-                            title = song.title,
-                            artists = artistNames,
-                            length = song.duration.coerceAtLeast(0),
-                        ),
-                        rows = rows,
-                    ).pick
-
-                pick?.let { match ->
-                    val streams =
-                        YTPlayerUtils.videoWithAudioStreamSources(
-                            videoId = match.videoId,
-                            maxHeight = maxHeight,
-                        )
-                    streams?.let {
-                        Timber.tag("VideoArt").d("Using broad search match ${match.videoId} for ${song.id}")
-                        SongVideo(
-                            videoId = match.videoId,
-                            streamUrl = it.videoUrl,
-                            synced = false,
-                            maxHeight = maxHeight,
-                            audioStreamUrl = it.audioUrl,
-                        )
+                // No answer from YouTube Music may only mean the connection dropped: that is "no
+                // video" for now, and asked again soon.
+                musicSearch = { query -> YouTube.videoArtMusicRows(query).getOrThrow() },
+                // Everyday YouTube failing still leaves the lyric video YouTube Music found.
+                webSearch = { query ->
+                    YouTube.videoArtWebRows(query).getOrElse { e ->
+                        Timber.tag("VideoArt").w(e, "everyday YouTube search failed for ${song.id}")
+                        emptyList()
                     }
-                }
+                },
+                musicCandidates = CANDIDATES,
+                webCandidates = WEB_CANDIDATES,
+            )
+        val pick =
+            found.pick ?: run {
+                Timber.tag("VideoArt").d("no video for ${song.id}: ${found.notes.joinToString("; ")}")
+                return null
             }
-        val official = pairedVideo ?: discoveredVideo
-
-        val live =
-            livePick
-                ?.takeIf { it.videoId != official?.videoId }
-                ?.let { pick ->
-                    // Resolve when the listener selects Live, not while the Song is starting.
-                    // This keeps a second stream lookup off the normal Music playback path.
-                    SongVideo(
-                        videoId = pick.videoId,
-                        streamUrl = "",
-                        synced = false,
-                        maxHeight = maxHeight,
-                    )
-                }
-
-        if (official == null && live == null) {
-            Timber.tag("VideoArt").d("no playable official or live video for ${song.id}")
-            return null
-        }
-        return SongVideoOptions(official = official, live = live)
+        // The same cut as the song follows it in step; a different cut — a longer opening, a
+        // shorter edit — runs on its own.
+        val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
+        val url = YTPlayerUtils.videoStreamUrl(pick.videoId, maxHeight) ?: return null
+        Timber.tag("VideoArt").d(
+            "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
+                "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
+        )
+        return SongVideo(pick.videoId, url, synced = synced)
     }
 }
 
@@ -287,11 +210,16 @@ private object SongVideos {
  * while "save data on mobile" is on — the still artwork shows instead.
  */
 @Composable
-fun rememberSongVideoOptions(song: MediaMetadata?): SongVideoOptions? {
+fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val allowed = !onMobile || videoOnMobile
-    return produceState<SongVideoOptions?>(initialValue = null, song?.id, allowed) {
+    // The size is settled when the video is looked up and then left alone. Asking again at a new
+    // size every time the connection changed fetched a different address for the same song, which
+    // put the picture back to the artwork and started it over.
+    return produceState<SongVideo?>(initialValue = null, song?.id, allowed) {
+        // Leaving Wi-Fi without the switch on puts this back to nothing, which takes the video off
+        // the screen and leaves the artwork — the song itself carries on either way.
         value = null
         if (!allowed) return@produceState
         song ?: return@produceState
@@ -299,16 +227,12 @@ fun rememberSongVideoOptions(song: MediaMetadata?): SongVideoOptions? {
     }.value
 }
 
-/** Default playable video used by cleanup/availability checks elsewhere in the player. */
-@Composable
-fun rememberSongVideo(song: MediaMetadata?): SongVideo? =
-    rememberSongVideoOptions(song)?.default
-
 /**
- * Resolution ceilings for the full video cover: up to 720p on Wi-Fi and 360p on mobile data.
+ * How tall a video is asked for. Well below what a phone can show: the picture rides on the same
+ * connection as the song, and a taller one buys detail nobody asked for at the song's expense.
  */
 private const val MOBILE_HEIGHT = 360
-private const val WIFI_HEIGHT = 720
+private const val WIFI_HEIGHT = 480
 
 /** Whether the phone is on a connection that charges by the megabyte, as it changes. */
 @Composable
@@ -445,57 +369,17 @@ fun VideoStage(
     playerConnection: PlayerConnection,
     background: Color,
     modifier: Modifier = Modifier,
-    showModeSelector: Boolean = false,
-    onVideoTap: (() -> Unit)? = null,
 ) {
-    val options = rememberSongVideoOptions(song)
-    // Video is the defining experience of this design; fall back to Live, then Song.
-    var selectedMode by remember(song?.id, options?.official?.videoId, options?.live?.videoId) {
-        mutableStateOf(
-            when {
-                options?.official != null -> VideoThemeMode.VIDEO
-                options?.live != null -> VideoThemeMode.LIVE
-                else -> VideoThemeMode.SONG
-            },
-        )
-    }
-    val selectedVideo =
-        when (selectedMode) {
-            VideoThemeMode.SONG -> null
-            VideoThemeMode.VIDEO -> options?.official
-            VideoThemeMode.LIVE -> options?.live
-        }
-    Box(
-        modifier
-            .clipToBounds()
-            .videoTrackSwipe(playerConnection, enabled = selectedVideo == null)
-            .pointerInput(onVideoTap) {
-                if (onVideoTap != null) detectTapGestures(onTap = { onVideoTap() })
-            },
-    ) {
+    val video = rememberSongVideo(song)
+    Box(modifier.clipToBounds()) {
         AsyncImage(
             model = song?.thumbnailUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        selectedVideo?.let {
-            key(it.videoId, it.streamUrl, it.audioStreamUrl) {
-                VideoArt(it, playerConnection, Modifier.fillMaxSize())
-            }
-        }
-        if (showModeSelector && options != null) {
-            VideoThemeModeSelector(
-                activeMode = selectedMode,
-                hasVideo = options.official != null,
-                hasLive = options.live != null,
-                onSong = { selectedMode = VideoThemeMode.SONG },
-                onVideo = { selectedMode = VideoThemeMode.VIDEO },
-                onLive = { selectedMode = VideoThemeMode.LIVE },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp),
-            )
+        video?.let {
+            key(it.streamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
         }
         Box(
             Modifier
@@ -511,94 +395,17 @@ fun VideoStage(
     }
 }
 
- 
-/**
- * Source switch for the Video player design. Song is always available; Video and Live
- * are shown only when their matching YouTube Music sources are available and playable.
- */
-@Composable
-internal fun VideoThemeModeSelector(
-    activeMode: VideoThemeMode,
-    hasVideo: Boolean,
-    hasLive: Boolean,
-    onSong: () -> Unit,
-    onVideo: () -> Unit,
-    onLive: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
-            .padding(4.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        @Composable
-        fun ModeChip(label: String, active: Boolean, onClick: () -> Unit) {
-            androidx.compose.material3.Surface(
-                onClick = onClick,
-                shape = RoundedCornerShape(14.dp),
-                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
-                contentColor = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.82f),
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                )
-            }
-        }
-        ModeChip("Song", activeMode == VideoThemeMode.SONG, onSong)
-        if (hasVideo) ModeChip("Video", activeMode == VideoThemeMode.VIDEO, onVideo)
-        if (hasLive) ModeChip("Live", activeMode == VideoThemeMode.LIVE, onLive)
-    }
-}
-
-/**
- * Horizontal swipes change tracks while Song mode is selected (there is no video surface
- * to handle the gesture). When Video or Live is visible, its own video-surface gesture
- * handles swipes and pinch-to-zoom.
- */
-@Composable
-internal fun Modifier.videoTrackSwipe(
-    playerConnection: PlayerConnection?,
-    enabled: Boolean,
-): Modifier {
-    if (playerConnection == null) return this
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val threshold = with(LocalDensity.current) { 72.dp.toPx() }
-    return pointerInput(playerConnection, enabled, isRtl, threshold) {
-        if (!enabled) return@pointerInput
-        var horizontalDrag = 0f
-        detectHorizontalDragGestures(
-            onHorizontalDrag = { change, dragAmount ->
-                horizontalDrag += dragAmount
-                change.consume()
-            },
-            onDragEnd = {
-                if (kotlin.math.abs(horizontalDrag) >= threshold) {
-                    val towardNext = (horizontalDrag < 0f) xor isRtl
-                    if (towardNext) {
-                        playerConnection.player.seekToNext()
-                    } else {
-                        playerConnection.player.seekToPreviousMediaItem()
-                    }
-                }
-                horizontalDrag = 0f
-            },
-            onDragCancel = { horizontalDrag = 0f },
-        )
-    }
-}
-
 /** Where, down the picture, it starts fading into the page below. */
 private const val STAGE_FADE_FROM = 0.5f
 
 /**
- * Plays the selected cover video through the service's main player.
+ * The video, muted, filling the space the way the still artwork does and faded in over it once it
+ * is on screen. The sound is always the song's own, from the player; this is only the picture, and
+ * it stops whenever the app is out of sight.
  *
- * The selected YouTube resource must contain both its own video and audio tracks. No silent
- * second player is created, so a moving cover can never be paired with the Music song's audio.
+ * When [SongVideo.synced] it is kept to the song's position and follows every pause and seek.
+ * Otherwise it starts about as far in as the song is, past the opening titles, and goes round
+ * again for as long as the song plays.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -607,104 +414,239 @@ fun VideoArt(
     playerConnection: PlayerConnection,
     modifier: Modifier = Modifier,
 ) {
-    var quality by remember(video.videoId, video.maxHeight) { mutableStateOf(ClassicVideoQuality.AUTO) }
-    var scaling by remember(video.videoId, video.maxHeight) { mutableStateOf(ClassicVideoScaling.FIT) }
-    val currentMediaId = playerConnection.player.currentMediaItem?.mediaId
-    var startedForVideo by remember(video.videoId, currentMediaId) { mutableStateOf(false) }
-    var retryCount by remember(video.videoId, currentMediaId, quality) { mutableIntStateOf(0) }
-    val serviceVideoActive by playerConnection.service.isVideoPlaybackActive.collectAsState()
-    val videoModeAllowed by playerConnection.service.isVideoModeAllowed.collectAsState()
-    val videoPlaybackFailures by playerConnection.service.videoPlaybackFailures.collectAsState()
-    var handledFailureVersion by remember(video.videoId, currentMediaId) {
-        mutableLongStateOf(videoPlaybackFailures)
+    val context = LocalContext.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val inSight = lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    // A video in step draws the song's own moment first, so a paused song shows it too; one on
+    // its own may be on a black opening frame until it has started playing.
+    var firstFrame by remember { mutableStateOf(false) }
+    var hasPlayed by remember { mutableStateOf(false) }
+    val onFrame = firstFrame && (video.synced || hasPlayed)
+    var videoSize by remember { mutableStateOf<VideoSize?>(null) }
+    var surface by remember { mutableStateOf<TextureView?>(null) }
+    var bands by remember { mutableFloatStateOf(0f) }
+    var bandsLooked by remember { mutableStateOf(false) }
+    // A picture that will not play is simply not shown; the artwork is already behind it. A
+    // connection that came and went gets another go first — giving up for the rest of the song
+    // over one dropped moment is how a video "sometimes does not load".
+    var stumbles by remember { mutableIntStateOf(0) }
+    val failed = stumbles > VIDEO_TRIES
+    // Bands would flash at the top before the picture is brought in past them, so it waits for
+    // the first look at them.
+    val shown = onFrame && bandsLooked && !failed
+
+    /**
+     * How much music is in hand, in milliseconds. Read only where the song's player may be read —
+     * on the main thread.
+     */
+    val songSpare = {
+        val song = playerConnection.player
+        when {
+            song.playbackState == Player.STATE_BUFFERING -> 0L
+            // Loaded to its last second, the song needs nothing more from the connection. Counted
+            // as short instead, every song's last 45 seconds stopped the picture dead: there is
+            // never 45 seconds in hand when fewer than 45 are left.
+            song.duration != C.TIME_UNSET && song.bufferedPosition >= song.duration - SONG_END_SLACK_MS -> Long.MAX_VALUE
+            else -> song.bufferedPosition - song.currentPosition
+        }
     }
 
-    LaunchedEffect(video.videoId, currentMediaId, quality, videoModeAllowed, videoPlaybackFailures) {
-        if (!videoModeAllowed) return@LaunchedEffect
-        val expectedMediaId = currentMediaId ?: return@LaunchedEffect
-        val retrying = videoPlaybackFailures != handledFailureVersion
-        if (retrying) {
-            handledFailureVersion = videoPlaybackFailures
-            if (retryCount >= VIDEO_TRIES) {
-                Timber.tag("VideoArt").w("Video cover retries exhausted for ${video.videoId}; keeping album artwork")
-                return@LaunchedEffect
-            }
-            delay(VIDEO_RETRY_MS)
-        }
-        if (retryCount >= VIDEO_TRIES) return@LaunchedEffect
-        retryCount += 1
-        // Keep the Music timestamp only for a time-matched Song/Video pair. A different
-        // cut starts at 00:00; changing quality on an already-playing video keeps its position.
-        val positionMs =
-            if (startedForVideo && serviceVideoActive) {
-                playerConnection.player.currentPosition.coerceAtLeast(0L)
-            } else if (video.synced) {
-                playerConnection.player.currentPosition.coerceAtLeast(0L)
-            } else {
-                0L
-            }
+    /**
+     * The same figure, written down for the picture's load control to read.
+     *
+     * That control is asked on the player's own thread, and the song's player may only be touched
+     * on the main one — asking it there threw on every decision, which the picture then took for
+     * a fault of its own. This is kept up to date from the loop below, which runs where it may.
+     */
+    val songSpareNow = remember { AtomicLong(Long.MAX_VALUE) }
 
-        val streams =
-            if (quality == ClassicVideoQuality.AUTO && !retrying && video.streamUrl.isNotBlank()) {
-                YTPlayerUtils.VideoStreamSources(
-                    videoUrl = video.streamUrl,
-                    audioUrl = video.audioStreamUrl,
-                )
+    val player =
+        remember {
+            val http = OkHttpClient.Builder().proxy(YouTube.proxy).build()
+            ExoPlayer
+                .Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(http)))
+                // The picture holds seconds, not minutes, and fetches nothing at all while the
+                // song is short of music. Telling it merely to stop playing was not enough: a
+                // paused player keeps filling its buffer, so it went on taking the line the song
+                // needed and the song stopped anyway.
+                .setLoadControl(PictureBuffer { songSpareNow.get() < SONG_SAFETY_MS })
+                .build()
+                .apply {
+                    volume = 0f
+                    // A video that is a different cut of the song — shorter, as a
+                    // rule — goes round again when it ends. Seeking it back from
+                    // the ended state, as the loop below did, left it standing on
+                    // its last frame on some phones; the player's own repeat does
+                    // not.
+                    if (!video.synced) repeatMode = Player.REPEAT_MODE_ONE
+                    setMediaItem(MediaItem.fromUri(video.streamUrl))
+                }
+        }
+
+    // One more go after a stumble, once the song is comfortable again.
+    LaunchedEffect(stumbles) {
+        if (stumbles in 1..VIDEO_TRIES) {
+            delay(VIDEO_RETRY_MS)
+            if (songSpare() >= SONG_READY_MS) player.prepare()
+        }
+    }
+
+    // Nothing is fetched for the picture until the song is comfortable. Starting both at once is
+    // what emptied the song's buffer in the first seconds, when it can least afford it.
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(player) {
+        while (!started) {
+            if (songSpare() >= SONG_READY_MS) {
+                player.prepare()
+                started = true
             } else {
-                // Refresh expiring URLs after a decoder/network failure instead of retrying
-                // the same stale address. Quality changes also resolve the requested variant.
-                withContext(Dispatchers.IO) {
-                    YTPlayerUtils.videoWithAudioStreamSources(
-                        videoId = video.videoId,
-                        maxHeight = video.maxHeight,
-                        targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
-                    )
+                delay(1000)
+            }
+        }
+    }
+
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    firstFrame = true
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) hasPlayed = true
+                }
+
+                override fun onVideoSizeChanged(size: VideoSize) {
+                    if (size.width > 0 && size.height > 0) videoSize = size
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    // Decoration: nobody is told either way, the artwork is already behind it and
+                    // the song is untouched.
+                    stumbles++
+                    Timber.tag("VideoArt").d("video stumbled (${error.errorCodeName}), that is $stumbles")
                 }
             }
-
-        if (streams == null || streams.videoUrl.isBlank()) {
-            Timber.tag("VideoArt").w("No playable audio/video tracks for ${video.videoId}; keeping Music artwork")
-            return@LaunchedEffect
-        }
-
-        val started =
-            playerConnection.service.playVideoForCurrentSong(
-                expectedMediaId = expectedMediaId,
-                streamUrl = streams.videoUrl,
-                positionMs = positionMs,
-                audioStreamUrl = streams.audioUrl,
-            )
-        if (started) {
-            startedForVideo = true
-        } else {
-            Timber.tag("VideoArt").w("Could not start the selected video for $expectedMediaId")
-        }
-    }
-
-    // Restore the original Music item when leaving Video. Keep the playhead only when both
-    // sides are time-matched; a different cut returns Music to 00:00.
-    DisposableEffect(playerConnection, video.videoId, currentMediaId, video.synced) {
+        player.addListener(listener)
         onDispose {
-            if (playerConnection.service.isVideoPlaybackActive.value) {
-                val restorePosition =
-                    if (video.synced) playerConnection.player.currentPosition.coerceAtLeast(0L) else 0L
-                playerConnection.service.restoreMusicAfterVideo(restorePosition)
-            }
+            player.removeListener(listener)
+            player.release()
         }
     }
 
-    if (startedForVideo && serviceVideoActive) {
-        ClassicCounterpartVideoSurface(
-            player = playerConnection.player,
-            resetKey = video.videoId,
-            quality = quality,
-            onQualityChange = { quality = it },
-            scaling = scaling,
-            onScalingChange = { scaling = it },
-            onSwipeNext = { playerConnection.player.seekToNext() },
-            onSwipePrevious = { playerConnection.player.seekToPreviousMediaItem() },
-            compactControls = true,
-            modifier = modifier,
+    // Follow the song: play when it plays, and stay on its second. A jump in the video takes a
+    // moment to load while the song carries on, so it aims a little ahead, learning from each jump
+    // how far; small differences are made up by running the picture slightly faster or slower,
+    // which nobody notices without the sound.
+    LaunchedEffect(player, inSight) {
+        val song = playerConnection.player
+        var lead = 800L
+        var justJumped = false
+        var placed = video.synced
+        if (video.synced) player.seekTo(song.currentPosition + lead)
+        while (isActive) {
+            // The song comes first. While it is still filling — or has little in hand — the
+            // picture stops, so the whole of the connection goes to the music. A listener whose
+            // song stops has lost the thing they came for; a picture that pauses is nothing.
+            val songBuffer = songSpare()
+            songSpareNow.set(songBuffer)
+            val songIsThin = songBuffer < SONG_SAFETY_MS
+            val playing = inSight && song.isPlaying && !songIsThin
+            player.playWhenReady = playing
+            if (!video.synced) {
+                val length = player.duration
+                if (!placed && player.playbackState == Player.STATE_READY && length > 0) {
+                    val along = if (song.duration > 0) song.currentPosition.toDouble() / song.duration else 0.0
+                    player.seekTo(max((along * length).toLong(), OPENING_TITLES_MS.coerceAtMost(length / 4)))
+                    placed = true
+                } else if (player.playbackState == Player.STATE_ENDED) {
+                    // Only if the repeat above somehow let it end.
+                    player.seekTo(OPENING_TITLES_MS.coerceAtMost(length / 4))
+                    player.playWhenReady = true
+                }
+            }
+            if (video.synced && playing && player.playbackState == Player.STATE_READY) {
+                val drift = song.currentPosition - player.currentPosition
+                if (justJumped) {
+                    // Half the miss, so one slow answer does not throw the next jump far off.
+                    lead = (lead + drift / 2).coerceIn(0L, MAX_LEAD_MS)
+                    justJumped = false
+                }
+                when {
+                    abs(drift) > JUMP_BEYOND_MS -> {
+                        Timber.tag("VideoArt").d("jumping to the song, ${drift}ms off")
+                        player.setPlaybackSpeed(1f)
+                        player.seekTo(song.currentPosition + lead)
+                        justJumped = true
+                    }
+                    abs(drift) > IN_STEP_MS -> player.setPlaybackSpeed(1f + (drift / 4000f).coerceIn(-0.25f, 0.25f))
+                    else -> player.setPlaybackSpeed(1f)
+                }
+            }
+            delay(250)
+        }
+    }
+
+    // Some videos carry black bands above and below the picture — a cinema-shaped film inside a
+    // TV-shaped frame. The picture is brought in close enough to leave them outside. A few frames
+    // are looked at, apart, and the thinnest bands seen are kept, so one dark scene is not taken
+    // for bands.
+    LaunchedEffect(surface, onFrame) {
+        val view = surface ?: return@LaunchedEffect
+        if (!onFrame) return@LaunchedEffect
+        var least = 1f
+        for (wait in BAND_LOOKS_MS) {
+            delay(wait)
+            val frame = view.getBitmap(BAND_SAMPLE_WIDTH, BAND_SAMPLE_HEIGHT) ?: continue
+            val pixels = IntArray(frame.width * frame.height)
+            frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+            val share = letterboxShare(pixels, frame.width, frame.height)
+            frame.recycle()
+            if (share != null) {
+                least = minOf(least, share)
+                bands = if (least >= MIN_BANDS) least else 0f
+            }
+            bandsLooked = true
+        }
+        bandsLooked = true
+        if (bands > 0f) Timber.tag("VideoArt").d("bands above and below: ${(bands * 100).toInt()}% each")
+    }
+    val zoom by animateFloatAsState(
+        targetValue = 1f / (1f - 2f * bands),
+        animationSpec = tween(durationMillis = 600),
+        label = "videoArtZoom",
+    )
+
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 600),
+        label = "videoArt",
+    )
+
+    BoxWithConstraints(
+        modifier = modifier.clipToBounds().alpha(alpha),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Cut to fill, like the artwork: scaled until the picture inside any bands covers both
+        // sides, overflow trimmed evenly.
+        val size = videoSize
+        val drawModifier =
+            if (size == null) {
+                Modifier.requiredSize(maxWidth, maxHeight)
+            } else {
+                val aspect = size.width * size.pixelWidthHeightRatio / size.height
+                val height = max(maxWidth.value / aspect, maxHeight.value * zoom)
+                Modifier.requiredSize((height * aspect).dp, height.dp)
+            }
+        AndroidView(
+            factory = {
+                TextureView(it).also { view ->
+                    player.setVideoTextureView(view)
+                    surface = view
+                }
+            },
+            modifier = drawModifier,
         )
     }
 }
