@@ -87,7 +87,6 @@ import kotlinx.coroutines.isActive
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
