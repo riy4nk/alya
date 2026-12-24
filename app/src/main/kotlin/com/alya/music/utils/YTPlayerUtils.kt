@@ -551,25 +551,75 @@ object YTPlayerUtils {
      * playback service merges those two tracks into one media item, keeping the queue
      * entry and its identity unchanged.
      */
+    internal fun selectVideoStreamSources(
+        streaming: PlayerResponse.StreamingData,
+        maxHeight: Int = 720,
+        targetHeight: Int? = null,
+    ): VideoStreamSources? {
+        fun chooseVideoFormat(
+            formats: List<PlayerResponse.StreamingData.Format>,
+        ): PlayerResponse.StreamingData.Format? =
+            if (targetHeight == null) {
+                formats.maxByOrNull { it.height ?: 0 }
+            } else {
+                formats.minWithOrNull(
+                    compareBy<PlayerResponse.StreamingData.Format> {
+                        kotlin.math.abs((it.height ?: 0) - targetHeight)
+                    }.thenByDescending { it.height ?: 0 },
+                )
+            }
+
+        // A muxed file is the simplest and most reliable source when available.
+        val muxed =
+            streaming.formats
+                .orEmpty()
+                .filter { format ->
+                    !format.isAudio &&
+                        (format.height ?: 0) in 1..maxHeight &&
+                        format.mimeType.startsWith("video/mp4") &&
+                        "avc1" in format.mimeType &&
+                        "mp4a" in format.mimeType &&
+                        format.audioQuality != null &&
+                        (format.audioChannels ?: 0) > 0 &&
+                        format.audioTrack?.isAutoDubbed != true &&
+                        !format.url.isNullOrBlank()
+                }
+        chooseVideoFormat(muxed)?.url?.takeIf { it.isNotBlank() }?.let { url ->
+            return VideoStreamSources(videoUrl = url)
+        }
+
+        // Many YouTube responses expose adaptive DASH tracks instead of a muxed
+        // file. Pair only direct MP4/H.264 video with direct MP4/AAC audio from
+        // this exact response; never pair it with the song's separate Music stream.
+        val adaptiveVideo =
+            streaming.adaptiveFormats.filter { format ->
+                !format.isAudio &&
+                    (format.height ?: 0) in 1..maxHeight &&
+                    format.mimeType.startsWith("video/mp4") &&
+                    "avc1" in format.mimeType &&
+                    !format.url.isNullOrBlank()
+            }
+        val adaptiveAudio =
+            streaming.adaptiveFormats.filter { format ->
+                format.isAudio &&
+                    format.mimeType.startsWith("audio/mp4") &&
+                    "mp4a" in format.mimeType &&
+                    format.audioTrack?.isAutoDubbed != true &&
+                    !format.url.isNullOrBlank()
+            }
+        val video = chooseVideoFormat(adaptiveVideo) ?: return null
+        val audio = adaptiveAudio.maxByOrNull { it.averageBitrate ?: it.bitrate } ?: return null
+        val videoUrl = video.url?.takeIf { it.isNotBlank() } ?: return null
+        val audioUrl = audio.url?.takeIf { it.isNotBlank() } ?: return null
+        return VideoStreamSources(videoUrl = videoUrl, audioUrl = audioUrl)
+    }
+
     suspend fun videoWithAudioStreamSources(
         videoId: String,
         maxHeight: Int = 720,
         targetHeight: Int? = null,
     ): VideoStreamSources? =
         withContext(Dispatchers.IO) {
-            fun chooseVideoFormat(
-                formats: List<PlayerResponse.StreamingData.Format>,
-            ): PlayerResponse.StreamingData.Format? =
-                if (targetHeight == null) {
-                    formats.maxByOrNull { it.height ?: 0 }
-                } else {
-                    formats.minWithOrNull(
-                        compareBy<PlayerResponse.StreamingData.Format> {
-                            kotlin.math.abs((it.height ?: 0) - targetHeight)
-                        }.thenByDescending { it.height ?: 0 },
-                    )
-                }
-
             for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
                 val response =
                     YouTube.player(videoId, null, client, null, null)
@@ -578,59 +628,15 @@ object YTPlayerUtils {
                         ?: continue
                 if (response.playabilityStatus.status != "OK") continue
                 val streaming = response.streamingData ?: continue
-
-                // A muxed file is the simplest and most reliable source when available.
-                val muxed =
-                    streaming.formats
-                        .orEmpty()
-                        .filter { format ->
-                            !format.isAudio &&
-                                (format.height ?: 0) in 1..maxHeight &&
-                                format.mimeType.startsWith("video/mp4") &&
-                                "avc1" in format.mimeType &&
-                                "mp4a" in format.mimeType &&
-                                format.audioQuality != null &&
-                                (format.audioChannels ?: 0) > 0 &&
-                                format.audioTrack?.isAutoDubbed != true &&
-                                !format.url.isNullOrBlank()
-                        }
-                chooseVideoFormat(muxed)?.url?.takeIf { it.isNotBlank() }?.let { url ->
-                    Timber.tag(logTag).d("Video Art: selected muxed MP4 from ${client.clientName}")
-                    return@withContext VideoStreamSources(videoUrl = url)
-                }
-
-                // Many YouTube responses expose adaptive DASH tracks instead of a muxed
-                // file. Pair only direct MP4/H.264 video with direct MP4/AAC audio from
-                // this exact response; never pair it with the song's separate Music stream.
-                val adaptiveVideo =
-                    streaming.adaptiveFormats.filter { format ->
-                        !format.isAudio &&
-                            (format.height ?: 0) in 1..maxHeight &&
-                            format.mimeType.startsWith("video/mp4") &&
-                            "avc1" in format.mimeType &&
-                            !format.url.isNullOrBlank()
-                    }
-                val adaptiveAudio =
-                    streaming.adaptiveFormats.filter { format ->
-                        format.isAudio &&
-                            format.mimeType.startsWith("audio/mp4") &&
-                            "mp4a" in format.mimeType &&
-                            format.audioTrack?.isAutoDubbed != true &&
-                            !format.url.isNullOrBlank()
-                    }
-                val video = chooseVideoFormat(adaptiveVideo) ?: continue
-                val audio = adaptiveAudio.maxByOrNull { it.averageBitrate ?: it.bitrate } ?: continue
-                val videoUrl = video.url?.takeIf { it.isNotBlank() } ?: continue
-                val audioUrl = audio.url?.takeIf { it.isNotBlank() } ?: continue
-
+                val sources = selectVideoStreamSources(streaming, maxHeight, targetHeight) ?: continue
                 Timber.tag(logTag).d(
-                    "Video Art: selected separate ${video.height}p video + original AAC audio " +
-                        "from ${client.clientName}",
+                    if (sources.audioUrl == null) {
+                        "Video Art: selected muxed MP4 from ${client.clientName}"
+                    } else {
+                        "Video Art: selected separate video + original AAC audio from ${client.clientName}"
+                    },
                 )
-                return@withContext VideoStreamSources(
-                    videoUrl = videoUrl,
-                    audioUrl = audioUrl,
-                )
+                return@withContext sources
             }
             null
         }
