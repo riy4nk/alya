@@ -221,29 +221,29 @@ fun ClassicCounterpartVideoSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(player, scaling, resetKey, baseWidthPx, baseHeightPx, onSwipeNext, onSwipePrevious) {
-                    var horizontalSwipe = 0f
-                    var swipeTriggered = false
                     val swipeThreshold = with(density) { 72.dp.toPx() }
-                    detectTransformGestures { _, pan, gestureZoom, _ ->
-                        val nextZoom = (zoom * gestureZoom).coerceIn(0.35f, 4f)
-                        val isSingleScaleHorizontalSwipe =
-                            zoom <= 1.01f &&
-                                gestureZoom in 0.995f..1.005f &&
-                                kotlin.math.abs(pan.x) > kotlin.math.abs(pan.y)
-                        if (isSingleScaleHorizontalSwipe) {
-                            horizontalSwipe += pan.x
-                            if (!swipeTriggered && kotlin.math.abs(horizontalSwipe) >= swipeThreshold) {
-                                swipeTriggered = true
-                                if (horizontalSwipe < 0f) onSwipeNext?.invoke() else onSwipePrevious?.invoke()
+                    while (true) {
+                        var horizontalSwipe = 0f
+                        var swipeTriggered = false
+                        detectTransformGestures { _, pan, gestureZoom, _ ->
+                            val nextZoom = (zoom * gestureZoom).coerceIn(0.35f, 4f)
+                            val isSingleScaleHorizontalSwipe =
+                                zoom <= 1.01f &&
+                                    gestureZoom in 0.995f..1.005f &&
+                                    kotlin.math.abs(pan.x) > kotlin.math.abs(pan.y)
+                            if (isSingleScaleHorizontalSwipe) {
+                                horizontalSwipe += pan.x
+                                if (!swipeTriggered && kotlin.math.abs(horizontalSwipe) >= swipeThreshold) {
+                                    swipeTriggered = true
+                                    if (horizontalSwipe < 0f) onSwipeNext?.invoke() else onSwipePrevious?.invoke()
+                                }
+                            } else if (gestureZoom !in 0.995f..1.005f || zoom > 1.01f) {
+                                val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
+                                val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
+                                zoom = nextZoom
+                                panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
                             }
-                        } else if (gestureZoom !in 0.995f..1.005f || zoom > 1.01f) {
-                            horizontalSwipe = 0f
-                            swipeTriggered = false
-                            val maxPanX = ((baseWidthPx * nextZoom - containerWidthPx) / 2f).coerceAtLeast(0f)
-                            val maxPanY = ((baseHeightPx * nextZoom - containerHeightPx) / 2f).coerceAtLeast(0f)
-                            zoom = nextZoom
-                            panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
-                            panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
                         }
                     }
                 },
