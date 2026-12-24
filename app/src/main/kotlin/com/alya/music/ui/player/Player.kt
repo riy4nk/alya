@@ -3954,6 +3954,7 @@ private fun FullArtBackground(
     // instead of towards the bottom.
     horizontal: Boolean = false,
 ) {
+    var videoModeEnabled by remember(song?.id) { mutableStateOf(true) }
     Box(modifier = modifier) {
         AsyncImage(
             model = song?.thumbnailUrl,
@@ -3965,32 +3966,22 @@ private fun FullArtBackground(
             val video = rememberSongVideo(song)
             val playerConnection = LocalPlayerConnection.current
             if (video != null && playerConnection != null) {
-                key(video.streamUrl) {
-                    VideoArt(video, playerConnection, Modifier.fillMaxSize())
+                if (videoModeEnabled) {
+                    key(video.streamUrl, video.audioStreamUrl) {
+                        VideoArt(video, playerConnection, Modifier.fillMaxSize())
+                    }
                 }
+                VideoThemeModeSelector(
+                    isVideoMode = videoModeEnabled,
+                    onSong = { videoModeEnabled = false },
+                    onVideo = { videoModeEnabled = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 56.dp, end = 16.dp),
+                )
             }
         }
-        val stops = arrayOf(
-            0.0f to Color.Black.copy(alpha = 0.40f),
-            0.35f to Color.Transparent,
-            0.60f to Color.Black.copy(alpha = 0.55f),
-            0.80f to Color.Black.copy(alpha = 0.80f),
-            1.0f to Color.Black.copy(alpha = 0.95f),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (horizontal) {
-                            Brush.horizontalGradient(colorStops = stops)
-                        } else {
-                            Brush.verticalGradient(colorStops = stops)
-                        },
-                    ),
-        )
-    }
-}
+
 
 /* ---------- CASSETTE retro controls (chunky 3D keys, cream + ink, dynamic accent) ---------- */
 
