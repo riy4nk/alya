@@ -355,7 +355,7 @@ fun TopPlaylistScreen(
                                     onClick = {
                                         if (inSelectMode) {
                                             onCheckedChange(song.id !in selection)
-                                        } else if (song.song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
+                                        } else if (song.song.id == mediaMetadata?.id) {
                                             playerConnection.togglePlayPause()
                                         } else {
                                             playerConnection.playQueue(
@@ -538,9 +538,11 @@ private fun TopPlaylistHeader(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "top:${songs.size}"
-    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
+    val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
+    val isCurrentPlaylistPlaying = isPlaying && currentSongBelongsToQueue
     val context = LocalContext.current
     
     Column(
@@ -644,6 +646,7 @@ private fun TopPlaylistHeader(
                             items = songs.map { it.toMediaItem() },
                             playbackKey = playlistPlaybackKey,
                         ),
+                        currentSongBelongsToQueue = currentSongBelongsToQueue,
                     )
                 },
             )
