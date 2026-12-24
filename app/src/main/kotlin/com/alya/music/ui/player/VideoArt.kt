@@ -404,8 +404,9 @@ fun VideoStage(
     showModeSelector: Boolean = false,
 ) {
     val options = rememberSongVideoOptions(song)
+    // Music stays primary, like YouTube Music: Video and Live are explicit choices.
     var selectedMode by remember(song?.id, options?.official?.videoId, options?.live?.videoId) {
-        mutableStateOf(if (options?.official != null) VideoThemeMode.VIDEO else VideoThemeMode.SONG)
+        mutableStateOf(VideoThemeMode.SONG)
     }
     val selectedVideo =
         when (selectedMode) {
