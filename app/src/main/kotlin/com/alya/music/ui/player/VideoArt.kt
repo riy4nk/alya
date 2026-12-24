@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -362,8 +363,10 @@ fun VideoStage(
     playerConnection: PlayerConnection,
     background: Color,
     modifier: Modifier = Modifier,
+    showModeSelector: Boolean = false,
 ) {
     val video = rememberSongVideo(song)
+    var videoModeEnabled by remember(song?.id) { mutableStateOf(true) }
     Box(modifier.clipToBounds()) {
         AsyncImage(
             model = song?.thumbnailUrl,
@@ -371,8 +374,18 @@ fun VideoStage(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        video?.let {
+        video?.takeIf { videoModeEnabled }?.let {
             key(it.streamUrl, it.audioStreamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+        }
+        if (showModeSelector && video != null) {
+            VideoThemeModeSelector(
+                isVideoMode = videoModeEnabled,
+                onSong = { videoModeEnabled = false },
+                onVideo = { videoModeEnabled = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 56.dp, end = 16.dp),
+            )
         }
         Box(
             Modifier
@@ -385,6 +398,44 @@ fun VideoStage(
                     ),
                 ),
         )
+    }
+}
+
+ 
+/**
+ * Song/Video switch for the Video player design. It is shown only when YouTube Music
+ * supplied a playable official counterpart, just as YouTube Music hides Video when no
+ * matching music video exists.
+ */
+@Composable
+private fun VideoThemeModeSelector(
+    isVideoMode: Boolean,
+    onSong: () -> Unit,
+    onVideo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(
+            onClick = onSong,
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                contentColor = if (isVideoMode) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.primary,
+            ),
+        ) {
+            Text("Song")
+        }
+        TextButton(
+            onClick = onVideo,
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                contentColor = if (isVideoMode) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
+            ),
+        ) {
+            Text("Video")
+        }
     }
 }
 
