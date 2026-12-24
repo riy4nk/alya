@@ -644,6 +644,7 @@ fun VideoArt(
             onScalingChange = { scaling = it },
             onSwipeNext = { playerConnection.player.seekToNext() },
             onSwipePrevious = { playerConnection.player.seekToPreviousMediaItem() },
+            compactControls = true,
             modifier = modifier,
         )
     }
