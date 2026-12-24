@@ -479,6 +479,9 @@ private fun CachePlaylistHeader(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "cache:cached"
+    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
     
     Column(
         modifier = modifier
