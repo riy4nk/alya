@@ -116,9 +116,7 @@ fun CachePlaylistScreen(
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "cache:cached"
-    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
     val cachedSongs by viewModel.cachedSongs.collectAsStateWithLifecycle()
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(
