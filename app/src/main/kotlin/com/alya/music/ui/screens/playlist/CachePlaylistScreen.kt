@@ -90,6 +90,7 @@ import com.alya.music.ui.component.DraggableScrollbar
 import com.alya.music.ui.component.EmptyPlaceholder
 import com.alya.music.ui.component.IconButton
 import com.alya.music.ui.component.LocalMenuState
+import com.alya.music.ui.component.PlaylistPlayButton
 import com.alya.music.ui.component.SongListItem
 import com.alya.music.ui.component.SortHeader
 import com.alya.music.ui.menu.CachePlaylistMenu
@@ -115,6 +116,9 @@ fun CachePlaylistScreen(
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "cache:cached"
+    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
     val cachedSongs by viewModel.cachedSongs.collectAsStateWithLifecycle()
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(
@@ -298,14 +302,15 @@ fun CachePlaylistScreen(
                                 onClick = {
                                     if (inSelectMode) {
                                         onCheckedChange(song.id !in selection)
-                                    } else if (song.id == mediaMetadata?.id) {
+                                    } else if (song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
                                         playerConnection.togglePlayPause()
                                     } else {
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = context.getString(R.string.cached_playlist),
                                                 items = cachedSongs.map { it.toMediaItem() },
-                                                startIndex = cachedSongs.indexOfFirst { it.id == song.id }
+                                                startIndex = cachedSongs.indexOfFirst { it.id == song.id },
+                                                playbackKey = playlistPlaybackKey
                                             )
                                         )
                                     }
@@ -541,6 +546,7 @@ private fun CachePlaylistHeader(
                         ListQueue(
                             title = context.getString(R.string.cached_playlist),
                             items = songs.shuffled().map { it.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         )
                     )
                 },
@@ -560,33 +566,18 @@ private fun CachePlaylistHeader(
                 }
             }
 
-            // Play Button - Larger primary circular button
-            Surface(
+            PlaylistPlayButton(
+                isPlaying = isCurrentPlaylistPlaying,
                 onClick = {
-                    playerConnection.playQueue(
+                    playerConnection.playOrToggleQueue(
                         ListQueue(
                             title = context.getString(R.string.cached_playlist),
                             items = songs.map { it.toMediaItem() },
-                        )
+                            playbackKey = playlistPlaybackKey,
+                        ),
                     )
                 },
-                color = MaterialTheme.colorScheme.primary,
-                shape = androidx.compose.foundation.shape.CircleShape,
-                modifier = Modifier.size(72.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-
+            )
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
