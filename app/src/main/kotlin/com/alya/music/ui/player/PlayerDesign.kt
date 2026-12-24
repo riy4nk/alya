@@ -27,6 +27,12 @@ enum class PlayerDesign(
     val fillsScreen: Boolean get() = this == FULL_ART
 
     companion object {
-        fun fromId(id: String?): PlayerDesign = when (id) {\n            // Older installs may still have Video Art saved. Keep their full-cover layout,\n            // without restoring the removed video-cover theme.\n            "video" -> FULL_ART\n            else -> entries.firstOrNull { it.id == id } ?: CLASSIC\n        }
+        fun fromId(id: String?): PlayerDesign =
+            when (id) {
+                // Older installs may still have Video Art saved. Keep their full-cover layout,
+                // without restoring the removed video-cover theme.
+                "video" -> FULL_ART
+                else -> entries.firstOrNull { it.id == id } ?: CLASSIC
+            }
     }
 }
