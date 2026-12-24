@@ -548,7 +548,7 @@ object YTPlayerUtils {
         targetHeight: Int? = null,
     ): String? =
         withContext(Dispatchers.IO) {
-            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS)) {
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
                 val response =
                     YouTube.player(videoId, null, client, null, null)
                         .onFailure { Timber.tag(logTag).d("counterpart A/V: ${client.clientName} refused: ${it.message}") }
