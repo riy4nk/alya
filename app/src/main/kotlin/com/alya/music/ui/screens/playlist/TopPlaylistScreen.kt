@@ -92,6 +92,7 @@ import com.alya.music.ui.component.DraggableScrollbar
 import com.alya.music.ui.component.EmptyPlaceholder
 import com.alya.music.ui.component.IconButton
 import com.alya.music.ui.component.LocalMenuState
+import com.alya.music.ui.component.PlaylistPlayButton
 import com.alya.music.ui.component.SongListItem
 import com.alya.music.ui.component.SortHeader
 import com.alya.music.ui.menu.SelectionSongMenu
@@ -115,6 +116,9 @@ fun TopPlaylistScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val maxSize = viewModel.top
+    val playlistPlaybackKey = "top:$maxSize"
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
 
     val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
     val mutableSongs = remember { mutableStateListOf<Song>() }
@@ -352,14 +356,15 @@ fun TopPlaylistScreen(
                                     onClick = {
                                         if (inSelectMode) {
                                             onCheckedChange(song.id !in selection)
-                                        } else if (song.song.id == mediaMetadata?.id) {
+                                        } else if (song.song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
                                             playerConnection.togglePlayPause()
                                         } else {
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = name,
                                                     items = songs!!.map { it.toMediaItem() },
-                                                    startIndex = songs!!.indexOfFirst { it.id == song.id }
+                                                    startIndex = songs!!.indexOfFirst { it.id == song.id },
+                                                    playbackKey = playlistPlaybackKey,
                                                 ),
                                             )
                                         }
@@ -608,6 +613,7 @@ private fun TopPlaylistHeader(
                         ListQueue(
                             title = name,
                             items = songs.shuffled().map { it.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
@@ -627,33 +633,18 @@ private fun TopPlaylistHeader(
                 }
             }
 
-            // Play Button - Larger primary circular button
-            Surface(
+            PlaylistPlayButton(
+                isPlaying = isCurrentPlaylistPlaying,
                 onClick = {
-                    playerConnection.playQueue(
+                    playerConnection.playOrToggleQueue(
                         ListQueue(
                             title = name,
                             items = songs.map { it.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
-                color = MaterialTheme.colorScheme.primary,
-                shape = androidx.compose.foundation.shape.CircleShape,
-                modifier = Modifier.size(72.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-
+            )
             // Menu Button - Smaller secondary button
             androidx.compose.material3.Surface(
                 onClick = {
