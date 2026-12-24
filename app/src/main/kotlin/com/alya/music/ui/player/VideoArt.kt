@@ -70,6 +70,8 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocator
 import coil3.compose.AsyncImage
 import com.alya.innertube.YouTube
+import com.alya.innertube.videoart.VideoArtFinder
+import com.alya.innertube.videoart.VideoArtSong
 import com.alya.music.R
 import com.alya.music.constants.VideoOnMobileKey
 import com.alya.music.models.MediaMetadata
@@ -107,9 +109,22 @@ data class SongVideo(
     val audioStreamUrl: String? = null,
 )
 
+data class SongVideoOptions(
+    val official: SongVideo?,
+    val live: SongVideo?,
+) {
+    val default: SongVideo? get() = official ?: live
+}
+
+internal enum class VideoThemeMode {
+    SONG,
+    VIDEO,
+    LIVE,
+}
+
 /** Looked up once per song and remembered, a song with no video included. */
 private object SongVideos {
-    private class Found(val video: SongVideo?, val at: Long)
+    private class Found(val options: SongVideoOptions?, val at: Long)
 
     private val known = LruCache<String, Found>(200)
 
@@ -125,13 +140,13 @@ private object SongVideos {
      * and the player asking at once share one lookup.
      */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val pending = HashMap<String, Deferred<SongVideo?>>()
+    private val pending = HashMap<String, Deferred<SongVideoOptions?>>()
 
-    suspend fun forSong(song: MediaMetadata, maxHeight: Int): SongVideo? {
+    suspend fun forSong(song: MediaMetadata, maxHeight: Int): SongVideoOptions? {
         val key = "${song.id}@$maxHeight"
         known.get(key)?.let { found ->
             val age = SystemClock.elapsedRealtime() - found.at
-            if (age < if (found.video == null) KEEP_NONE_MS else KEEP_MS) return found.video
+            if (age < if (found.options == null) KEEP_NONE_MS else KEEP_MS) return found.options
         }
         val lookup =
             synchronized(pending) {
@@ -147,55 +162,71 @@ private object SongVideos {
         return lookup.await()
     }
 
-    private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
-        // A song that is itself a video already is the picture to show, and its own sound.
-        if (song.isVideoSong) {
-            val streams =
-                YTPlayerUtils.videoWithAudioStreamSources(
-                    videoId = song.id,
-                    maxHeight = maxHeight,
-                ) ?: return null
-            return SongVideo(
-                videoId = song.id,
-                streamUrl = streams.videoUrl,
-                synced = true,
-                maxHeight = maxHeight,
-                audioStreamUrl = streams.audioUrl,
+    private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideoOptions? {
+        val artistNames = song.artists.map { it.name }.filter { it.isNotBlank() }
+        val liveQuery = "${song.title} ${artistNames.firstOrNull().orEmpty()} live".trim()
+        val liveRows = YouTube.videoArtMusicRows(liveQuery)
+            .onFailure { Timber.tag("VideoArt").w(it, "Could not look up live performance for ${song.id}") }
+            .getOrDefault(emptyList())
+        val livePick =
+            VideoArtFinder.pickLive(
+                VideoArtSong(
+                    title = song.title,
+                    artists = artistNames,
+                    length = song.duration.coerceAtLeast(0),
+                ),
+                liveRows,
             )
-        }
 
-        // Use YouTube Music's native Song/Video relationship. A title/artist search can return
-        // another performance or upload by the same artist; it is not proof of a counterpart.
+        // A song that is itself a video already is the official video source.
         val counterpart =
-            YouTube.videoCounterpart(song.id)
-                .onFailure { Timber.tag("VideoArt").w(it, "Could not resolve Song/Video pair for ${song.id}") }
-                .getOrNull()
-                ?.takeIf { it.songVideoId == song.id }
-                ?: run {
-                    Timber.tag("VideoArt").d("no official Song/Video counterpart for ${song.id}")
-                    return null
+            if (song.isVideoSong) {
+                null
+            } else {
+                YouTube.videoCounterpart(song.id)
+                    .onFailure { Timber.tag("VideoArt").w(it, "Could not resolve Song/Video pair for ${song.id}") }
+                    .getOrNull()
+                    ?.takeIf { it.songVideoId == song.id }
+            }
+        val officialVideoId = if (song.isVideoSong) song.id else counterpart?.videoVideoId
+        val official =
+            officialVideoId?.let { videoId ->
+                // Official and Live always use the selected video's own tracks.
+                val streams =
+                    YTPlayerUtils.videoWithAudioStreamSources(
+                        videoId = videoId,
+                        maxHeight = maxHeight,
+                    )
+                streams?.let {
+                    SongVideo(
+                        videoId = videoId,
+                        streamUrl = it.videoUrl,
+                        synced = song.isVideoSong || counterpart?.isTimeMatched == true,
+                        maxHeight = maxHeight,
+                        audioStreamUrl = it.audioUrl,
+                    )
+                }
+            }
+
+        val live =
+            livePick
+                ?.takeIf { it.videoId != official?.videoId }
+                ?.let { pick ->
+                    // Resolve when the listener selects Live, not while the Song is starting.
+                    // This keeps a second stream lookup off the normal Music playback path.
+                    SongVideo(
+                        videoId = pick.videoId,
+                        streamUrl = "",
+                        synced = false,
+                        maxHeight = maxHeight,
+                    )
                 }
 
-        // Prefer a muxed file, but also accept YouTube's separate adaptive video/audio
-        // tracks. Both tracks are resolved from this exact counterpart video ID.
-        val streams =
-            YTPlayerUtils.videoWithAudioStreamSources(
-                videoId = counterpart.videoVideoId,
-                maxHeight = maxHeight,
-            ) ?: return null
-        val synced = counterpart.isTimeMatched
-        Timber.tag("VideoArt").d(
-            "official Song/Video pair for ${song.id}: ${counterpart.videoVideoId} " +
-                "(${counterpart.videoDurationSeconds}s for a ${counterpart.songDurationSeconds}s song), " +
-                "${if (synced) "time-matched" else "different cut"}",
-        )
-        return SongVideo(
-            videoId = counterpart.videoVideoId,
-            streamUrl = streams.videoUrl,
-            synced = synced,
-            maxHeight = maxHeight,
-            audioStreamUrl = streams.audioUrl,
-        )
+        if (official == null && live == null) {
+            Timber.tag("VideoArt").d("no playable official or live video for ${song.id}")
+            return null
+        }
+        return SongVideoOptions(official = official, live = live)
     }
 }
 
@@ -206,22 +237,22 @@ private object SongVideos {
  * while "save data on mobile" is on — the still artwork shows instead.
  */
 @Composable
-fun rememberSongVideo(song: MediaMetadata?): SongVideo? {
+fun rememberSongVideoOptions(song: MediaMetadata?): SongVideoOptions? {
     val onMobile = rememberOnMobileData()
     val (videoOnMobile) = rememberPreference(VideoOnMobileKey, defaultValue = false)
     val allowed = !onMobile || videoOnMobile
-    // The size is settled when the video is looked up and then left alone. Asking again at a new
-    // size every time the connection changed fetched a different address for the same song, which
-    // put the picture back to the artwork and started it over.
-    return produceState<SongVideo?>(initialValue = null, song?.id, allowed) {
-        // Leaving Wi-Fi without the switch on puts this back to nothing, which takes the video off
-        // the screen and leaves the artwork — the song itself carries on either way.
+    return produceState<SongVideoOptions?>(initialValue = null, song?.id, allowed) {
         value = null
         if (!allowed) return@produceState
         song ?: return@produceState
         value = SongVideos.forSong(song, maxHeight = if (onMobile) MOBILE_HEIGHT else WIFI_HEIGHT)
     }.value
 }
+
+/** Default playable video used by cleanup/availability checks elsewhere in the player. */
+@Composable
+fun rememberSongVideo(song: MediaMetadata?): SongVideo? =
+    rememberSongVideoOptions(song)?.default
 
 /**
  * Resolution ceilings for the full video cover: up to 720p on Wi-Fi and 360p on mobile data.
