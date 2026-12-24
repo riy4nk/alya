@@ -20,6 +20,7 @@ import timber.log.Timber
 class YouTubeQueue(
     private var endpoint: WatchEndpoint,
     override val preloadItem: MediaMetadata? = null,
+    override val playbackKey: String? = null,
 ) : Queue {
     /**
      * The song whose radio this is (`RDAMVM<id>`, or a bare song id that becomes one), or null
