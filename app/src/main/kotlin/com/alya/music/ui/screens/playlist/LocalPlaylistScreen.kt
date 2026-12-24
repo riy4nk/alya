@@ -143,6 +143,7 @@ import com.alya.music.ui.component.ExpandableText
 import com.alya.music.ui.component.IconButton
 import com.alya.music.ui.component.LocalMenuState
 import com.alya.music.ui.component.OverlayEditButton
+import com.alya.music.ui.component.PlaylistPlayButton
 import com.alya.music.ui.component.SongListItem
 import com.alya.music.ui.component.SortHeader
 import com.alya.music.ui.component.TextFieldDialog
@@ -182,8 +183,11 @@ fun LocalPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "local-playlist:${playlist?.playlist?.id.orEmpty()}"
+    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
     val onlinePlaylist by viewModel.onlinePlaylist.collectAsStateWithLifecycle()
     val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
@@ -744,7 +748,7 @@ fun LocalPlaylistScreen(
                                         onClick = {
                                             if (inSelectMode) {
                                                 onCheckedChange(!selection.contains(song.map.id))
-                                            } else if (song.song.id == mediaMetadata?.id) {
+                                            } else if (song.song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
                                                 playerConnection.togglePlayPause()
                                             } else {
                                                 playerConnection.playQueue(
@@ -752,6 +756,7 @@ fun LocalPlaylistScreen(
                                                         title = playlist!!.playlist.name,
                                                         items = songs.map { it.song.toMediaItem() },
                                                         startIndex = songs.indexOfFirst { it.map.id == song.map.id },
+                                                        playbackKey = playlistPlaybackKey,
                                                     ),
                                                 )
                                             }
@@ -1415,6 +1420,7 @@ fun LocalPlaylistHeader(
                         ListQueue(
                             title = playlist.playlist.name,
                             items = songs.shuffled().map { it.song.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
@@ -1434,33 +1440,18 @@ fun LocalPlaylistHeader(
                 }
             }
 
-            // Play Button - Larger primary circular button
-            Surface(
+            PlaylistPlayButton(
+                isPlaying = isCurrentPlaylistPlaying,
                 onClick = {
-                    playerConnection.playQueue(
+                    playerConnection.playOrToggleQueue(
                         ListQueue(
                             title = playlist.playlist.name,
                             items = songs.map { it.song.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
-                color = MaterialTheme.colorScheme.primary,
-                shape = CircleShape,
-                modifier = Modifier.size(72.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-
+            )
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
