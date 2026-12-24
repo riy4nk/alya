@@ -116,15 +116,6 @@ private object SongVideos {
     /** "No video" may only mean the connection dropped, so that is asked again soon. */
     private const val KEEP_NONE_MS = 2 * 60 * 1000L
 
-    /** How far apart a song and its video may be in length and still be the same cut. */
-    private const val SAME_CUT_SECONDS = 3
-
-    /** How many YouTube Music results are looked through for the song's own music video. */
-    private const val CANDIDATES = VideoArtFinder.MUSIC_CANDIDATES
-
-    /** How many everyday YouTube results are looked through when YouTube Music has none. */
-    private const val WEB_CANDIDATES = VideoArtFinder.WEB_CANDIDATES
-
     /**
      * Lookups run on their own, not on the screen asking: the player lays itself out again as it
      * opens, and an answer cut short there would otherwise be taken for "no video". The preview
