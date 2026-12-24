@@ -150,7 +150,7 @@ fun AutoPlaylistScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
-    val playlistPlaybackKey = "auto:${viewModel.playlist}:${viewModel.folder.orEmpty()}"
+    val playlistPlaybackKey = "auto:$playlist:"
     val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
     val playlist =
         // A folder shows under its own name. It is the name the person chose
@@ -905,6 +905,9 @@ private fun AutoPlaylistHeader(
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "auto:$name:"
+    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
     val context = LocalContext.current
 
     Column(
