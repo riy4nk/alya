@@ -301,8 +301,14 @@ fun Thumbnail(
     Box(
         modifier = modifier
             .graphicsLayer {
-                // Use hardware layer for entire Thumbnail to ensure smooth 120Hz animations
-                compositingStrategy = CompositingStrategy.Offscreen
+                // TextureView is an independently rendered video surface. Forcing the
+                // entire Thumbnail into an offscreen compositing buffer can leave the
+                // artwork visible while the actual video frames stay hidden. Keep the
+                // optimized offscreen layer for the carousel, but let video surfaces
+                // compose directly into the window.
+                if (artworkContent == null) {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
             }
     ) {
         // Error view
