@@ -408,7 +408,7 @@ fun VideoStage(
  * matching music video exists.
  */
 @Composable
-private fun VideoThemeModeSelector(
+internal fun VideoThemeModeSelector(
     isVideoMode: Boolean,
     onSong: () -> Unit,
     onVideo: () -> Unit,
