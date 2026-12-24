@@ -534,6 +534,108 @@ object YTPlayerUtils {
         }
 
     /**
+     * A YouTube video can arrive as one progressive file, or as separate adaptive
+     * picture and sound files. Both URLs below always come from the same video response,
+     * so the playback service can merge them without borrowing the song's audio.
+     */
+    data class VideoStreamSources(
+        val videoUrl: String,
+        val audioUrl: String? = null,
+    )
+
+    /**
+     * Resolve the original video's own audio and picture for the Video player design.
+     *
+     * Prefer one progressive MP4 when YouTube provides it. Otherwise select an H.264
+     * MP4 video track and an AAC MP4 audio track from the same Player response. The
+     * playback service merges those two tracks into one media item, keeping the queue
+     * entry and its identity unchanged.
+     */
+    suspend fun videoWithAudioStreamSources(
+        videoId: String,
+        maxHeight: Int = 720,
+        targetHeight: Int? = null,
+    ): VideoStreamSources? =
+        withContext(Dispatchers.IO) {
+            fun chooseVideoFormat(
+                formats: List<PlayerResponse.StreamingData.Format>,
+            ): PlayerResponse.StreamingData.Format? =
+                if (targetHeight == null) {
+                    formats.maxByOrNull { it.height ?: 0 }
+                } else {
+                    formats.minWithOrNull(
+                        compareBy<PlayerResponse.StreamingData.Format> {
+                            kotlin.math.abs((it.height ?: 0) - targetHeight)
+                        }.thenByDescending { it.height ?: 0 },
+                    )
+                }
+
+            for (client in arrayOf(VISIONOS, ANDROID_VR_NO_AUTH, IOS, IOS_PRODUCER)) {
+                val response =
+                    YouTube.player(videoId, null, client, null, null)
+                        .onFailure { Timber.tag(logTag).d("Video Art: ${client.clientName} refused: ${it.message}") }
+                        .getOrNull()
+                        ?: continue
+                if (response.playabilityStatus.status != "OK") continue
+                val streaming = response.streamingData ?: continue
+
+                // A muxed file is the simplest and most reliable source when available.
+                val muxed =
+                    streaming.formats
+                        .orEmpty()
+                        .filter { format ->
+                            !format.isAudio &&
+                                (format.height ?: 0) in 1..maxHeight &&
+                                format.mimeType.startsWith("video/mp4") &&
+                                "avc1" in format.mimeType &&
+                                "mp4a" in format.mimeType &&
+                                format.audioQuality != null &&
+                                (format.audioChannels ?: 0) > 0 &&
+                                format.audioTrack?.isAutoDubbed != true &&
+                                !format.url.isNullOrBlank()
+                        }
+                chooseVideoFormat(muxed)?.url?.takeIf { it.isNotBlank() }?.let { url ->
+                    Timber.tag(logTag).d("Video Art: selected muxed MP4 from ${client.clientName}")
+                    return@withContext VideoStreamSources(videoUrl = url)
+                }
+
+                // Many YouTube responses expose adaptive DASH tracks instead of a muxed
+                // file. Pair only direct MP4/H.264 video with direct MP4/AAC audio from
+                // this exact response; never pair it with the song's separate Music stream.
+                val adaptiveVideo =
+                    streaming.adaptiveFormats.filter { format ->
+                        !format.isAudio &&
+                            (format.height ?: 0) in 1..maxHeight &&
+                            format.mimeType.startsWith("video/mp4") &&
+                            "avc1" in format.mimeType &&
+                            !format.url.isNullOrBlank()
+                    }
+                val adaptiveAudio =
+                    streaming.adaptiveFormats.filter { format ->
+                        format.isAudio &&
+                            format.mimeType.startsWith("audio/mp4") &&
+                            "mp4a" in format.mimeType &&
+                            format.audioTrack?.isAutoDubbed != true &&
+                            !format.url.isNullOrBlank()
+                    }
+                val video = chooseVideoFormat(adaptiveVideo) ?: continue
+                val audio = adaptiveAudio.maxByOrNull { it.averageBitrate ?: it.bitrate } ?: continue
+                val videoUrl = video.url?.takeIf { it.isNotBlank() } ?: continue
+                val audioUrl = audio.url?.takeIf { it.isNotBlank() } ?: continue
+
+                Timber.tag(logTag).d(
+                    "Video Art: selected separate ${video.height}p video + original AAC audio " +
+                        "from ${client.clientName}",
+                )
+                return@withContext VideoStreamSources(
+                    videoUrl = videoUrl,
+                    audioUrl = audioUrl,
+                )
+            }
+            null
+        }
+
+    /**
      * Resolve a progressive MP4 that carries its own picture and audio for Classic's
      * YouTube Music counterpart mode. This is deliberately separate from [videoStreamUrl],
      * which selects silent adaptive video-only formats for background artwork.
