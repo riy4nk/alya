@@ -21,11 +21,10 @@ enum class PlayerDesign(
     RECORD("record", R.string.player_design_record),
     CASSETTE("cassette", R.string.player_design_cassette),
     RADIO("radio", R.string.player_design_radio),
-    VIDEO("video", R.string.player_design_video),
     ;
 
-    /** Full Art and Video put the picture behind everything, with the controls over it. */
-    val fillsScreen: Boolean get() = this == FULL_ART || this == VIDEO
+    /** Full Art puts the artwork behind the controls. */
+    val fillsScreen: Boolean get() = this == FULL_ART
 
     companion object {
         fun fromId(id: String?): PlayerDesign = entries.firstOrNull { it.id == id } ?: CLASSIC
