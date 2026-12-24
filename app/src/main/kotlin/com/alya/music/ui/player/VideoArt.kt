@@ -609,6 +609,8 @@ fun VideoArt(
             onQualityChange = { quality = it },
             scaling = scaling,
             onScalingChange = { scaling = it },
+            onSwipeNext = { playerConnection.player.seekToNext() },
+            onSwipePrevious = { playerConnection.player.seekToPreviousMediaItem() },
             modifier = modifier,
         )
     }
