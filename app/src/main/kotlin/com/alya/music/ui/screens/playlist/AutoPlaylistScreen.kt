@@ -116,6 +116,7 @@ import com.alya.music.ui.component.EmptyPlaceholder
 import com.alya.music.ui.component.HideOnScrollFAB
 import com.alya.music.ui.component.IconButton
 import com.alya.music.ui.component.LocalMenuState
+import com.alya.music.ui.component.PlaylistPlayButton
 import com.alya.music.ui.component.SongListItem
 import com.alya.music.ui.component.SortHeader
 import com.alya.music.ui.menu.AutoPlaylistMenu
@@ -148,6 +149,9 @@ fun AutoPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "auto:${viewModel.playlist}:${viewModel.folder.orEmpty()}"
+    val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
     val playlist =
         // A folder shows under its own name. It is the name the person chose
         // when they put the files there, and repeating "Music on this device"
@@ -635,7 +639,7 @@ fun AutoPlaylistScreen(
                                         onClick = {
                                             if (inSelectMode) {
                                                 onCheckedChange(song.id !in selection)
-                                            } else if (song.song.id == mediaMetadata?.id) {
+                                            } else if (song.song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
                                                 playerConnection.togglePlayPause()
                                             } else {
                                                 playerConnection.playQueue(
@@ -643,6 +647,7 @@ fun AutoPlaylistScreen(
                                                         title = playlist,
                                                         items = songs!!.map { it.toMediaItem() },
                                                         startIndex = songs!!.indexOfFirst { it.id == song.id },
+                                                        playbackKey = playlistPlaybackKey,
                                                     ),
                                                 )
                                             }
@@ -1011,6 +1016,7 @@ private fun AutoPlaylistHeader(
                         ListQueue(
                             title = name,
                             items = songs.shuffled().map { it.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
@@ -1030,33 +1036,18 @@ private fun AutoPlaylistHeader(
                 }
             }
 
-            // Play Button - Larger primary circular button
-            Surface(
+            PlaylistPlayButton(
+                isPlaying = isCurrentPlaylistPlaying,
                 onClick = {
-                    playerConnection.playQueue(
+                    playerConnection.playOrToggleQueue(
                         ListQueue(
                             title = name,
                             items = songs.map { it.toMediaItem() },
+                            playbackKey = playlistPlaybackKey,
                         ),
                     )
                 },
-                color = MaterialTheme.colorScheme.primary,
-                shape = androidx.compose.foundation.shape.CircleShape,
-                modifier = Modifier.size(72.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-
+            )
             // Menu Button - Smaller secondary button
             Surface(
                 onClick = {
