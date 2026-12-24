@@ -3981,8 +3981,27 @@ private fun FullArtBackground(
                 )
             }
         }
-
-
+        val stops = arrayOf(
+            0.0f to Color.Black.copy(alpha = 0.40f),
+            0.35f to Color.Transparent,
+            0.60f to Color.Black.copy(alpha = 0.55f),
+            0.80f to Color.Black.copy(alpha = 0.80f),
+            1.0f to Color.Black.copy(alpha = 0.95f),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (horizontal) {
+                            Brush.horizontalGradient(colorStops = stops)
+                        } else {
+                            Brush.verticalGradient(colorStops = stops)
+                        },
+                    ),
+        )
+    }
+}
 /* ---------- CASSETTE retro controls (chunky 3D keys, cream + ink, dynamic accent) ---------- */
 
 private val RetroCream = Color(0xFFF2E7D0)
