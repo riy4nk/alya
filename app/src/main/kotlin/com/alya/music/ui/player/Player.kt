@@ -545,14 +545,26 @@ fun BottomSheetPlayer(
                 !classicVideoModeAllowed ||
                 (playerDesign == PlayerDesign.CLASSIC && classicVideoCounterpart?.songVideoId != mediaMetadata?.id))
         ) {
-            playerConnection.service.restoreMusicAfterVideo(0L)
+            val restorePosition =
+                if (classicVideoCounterpart?.isTimeMatched == true) {
+                    playerConnection.player.currentPosition.coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+            playerConnection.service.restoreMusicAfterVideo(restorePosition)
         }
     }
 
     val onClassicMusicSelected: () -> Unit = {
         if (playerConnection.service.isVideoPlaybackActive.value) {
-            // Return to the untouched Music stream when the user leaves video-cover mode.
-            playerConnection.service.restoreMusicAfterVideo(0L)
+            // Keep the shared playhead only for a time-matched pair; unmatched cuts return to 00:00.
+            val restorePosition =
+                if (classicVideoCounterpart?.isTimeMatched == true) {
+                    playerConnection.player.currentPosition.coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+            playerConnection.service.restoreMusicAfterVideo(restorePosition)
         }
     }
 
