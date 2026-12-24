@@ -3875,6 +3875,7 @@ private fun FullArtPortrait(
                 playerConnection = playerConnection,
                 background = page,
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(VideoStageShare),
+                showModeSelector = true,
             )
             // On mobile data the artwork stands in for the video, and the listener is told once
             // that they can have the video anyway.
