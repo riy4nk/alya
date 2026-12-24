@@ -23,6 +23,9 @@ enum class VideoArtSource {
     /** YouTube Music's official music video from the song's own artist. */
     OFFICIAL,
 
+    /** A separately selectable live performance from the song's own artist. */
+    LIVE,
+
     /** Everyday YouTube, from a trusted channel, scored. */
     SCORED,
 
@@ -122,6 +125,54 @@ object VideoArtFinder {
             length = best.length,
             source = if (lyricOnly(best)) VideoArtSource.LYRIC else VideoArtSource.OFFICIAL,
             score = score(best),
+        )
+    }
+
+    /**
+     * A separately selectable live performance from YouTube Music's video results.
+     *
+     * This is deliberately stricter than a general video search: the row must be an OMV,
+     * explicitly say "live", name the song and one of its credited artists, and stay within
+     * a reasonable duration window. A festival clip, fan upload, cover, or whole concert
+     * must never be offered as the song's Live option.
+     */
+    fun pickLive(song: VideoArtSong, rows: List<MusicVideoRow>): VideoArtPick? {
+        val core = coreTitle(song.title)
+        val artists = song.artists.filter { it.isNotBlank() }
+        val maximumLength =
+            if (song.length > 0) max(song.length * 2, song.length + 240) else Int.MAX_VALUE
+
+        val candidates =
+            rows.filter { row ->
+                row.musicVideoType == OMV &&
+                    contains(core, row.title) &&
+                    "live" in words(row.title) &&
+                    artists.any { artist ->
+                        contains(artist, row.artist) ||
+                            contains(row.artist, artist) ||
+                            contains(artist, row.title)
+                    } &&
+                    (row.length == 0 || row.length in 60..maximumLength)
+            }
+
+        fun score(row: MusicVideoRow): Double {
+            val distance =
+                if (song.length > 0 && row.length > 0) {
+                    min(abs(row.length - song.length) / 120.0, 4.0)
+                } else {
+                    1.0
+                }
+            return 0.7 * log10(max(row.views, 1L).toDouble()) - distance
+        }
+
+        val best = candidates.maxByOrNull(::score) ?: return null
+        return VideoArtPick(
+            videoId = best.videoId,
+            title = best.title,
+            length = best.length,
+            source = VideoArtSource.LIVE,
+            score = score(best),
+            channel = best.artist,
         )
     }
 
