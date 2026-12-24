@@ -147,7 +147,7 @@ object VideoArtFinder {
         // YouTube Music may list several credited artists, separated by commas, &, +, or "and".
         fun creditsSongArtist(row: MusicVideoRow): Boolean {
             val creditedArtists =
-                row.artist.split(Regex("""\\s*(?:,|&|\\+|\\band\\b|\\bfeat\\.?\\b)\\s*"""))
+                row.artist.split(Regex("""\s*(?:,|&|\+|\band\b|\bfeat\.?\b)\s*"""))
                     .map(::fold)
                     .filter { it.isNotBlank() }
             return artists.any { artist -> fold(artist) in creditedArtists }
