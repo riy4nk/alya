@@ -1271,7 +1271,6 @@
     <string name="share_playlist_trimmed">Satu link memuat %1$d lagu, jadi %2$d lagu terakhir tidak disertakan.</string>
     <string name="blocked_artists_empty">Belum ada artis yang diblokir. Pilih Blokir di menu artis atau lagu untuk memblokirnya.</string>
     <string name="about_open_source">Gratis dan open source di bawah GPL-3.0</string>
-    <string name="player_design_video">Sampul Video</string>
     <string name="video_on_mobile_title">Anda memakai data seluler</string>
     <string name="video_on_mobile_desc">Video memakai data jauh lebih banyak daripada sampul, jadi sampul ditampilkan sebagai gantinya. Lagu tetap diputar.</string>
     <string name="video_on_mobile_switch">Putar video dengan data seluler</string>
@@ -1427,8 +1426,8 @@
     <string name="whats_new_core_downloads_desc">Ketuk panah pada lagu, album, atau playlist, dan lagu bisa diputar tanpa koneksi.</string>
     <string name="whats_new_core_lyrics_title"><annotation type="accent">Lirik tersinkron</annotation> menyala kata demi kata</string>
     <string name="whats_new_core_lyrics_desc">Dengan terjemahan dan romanisasi, dari sumber pilihan Anda.</string>
-    <string name="whats_new_core_player_designs_title"><annotation type="accent">Tujuh desain pemutar</annotation> untuk dipilih</string>
-    <string name="whats_new_core_player_designs_desc">Klasik, Cincin, Sampul Penuh, Piringan Hitam, Kaset, Radio, dan Sampul Video, diwarnai sesuai lagu.</string>
+    <string name="whats_new_core_player_designs_title"><annotation type="accent">Enam desain pemutar</annotation> untuk dipilih</string>
+    <string name="whats_new_core_player_designs_desc">Klasik, Cincin, Sampul Penuh, Piringan Hitam, Kaset, dan Radio, diwarnai sesuai lagu.</string>
     <string name="whats_new_core_equalizer_title"><annotation type="accent">Equalizer 10 band</annotation> dengan preset</string>
     <string name="whats_new_core_equalizer_desc">Seret tiap band, pilih preset, atau impor profil AutoEQ untuk headphone Anda.</string>
     <string name="whats_new_core_sleep_timer_title"><annotation type="accent">Waktu tidur</annotation> menghentikan musik untuk Anda</string>
@@ -1441,8 +1440,6 @@
     <string name="whats_new_core_local_music_desc">File musik di ponsel Anda berbagi pustaka, antrean, dan pemutar yang sama.</string>
     <string name="whats_new_core_look_and_feel_title"><annotation type="accent">Tampilan &amp; Nuansa</annotation> mengubah gaya aplikasi</string>
     <string name="whats_new_core_look_and_feel_desc">Tema, pemutar, pemutar mini, lirik, dan Beranda, dengan pratinjau langsung saat Anda mengatur.</string>
-    <string name="whats_new_core_video_art_title"><annotation type="accent">Sampul Video</annotation> memutar video musiknya</string>
-    <string name="whats_new_core_video_art_desc">Video resmi lagu diputar di belakang pemutar, tanpa suara dan selaras dengan lagu.</string>
     <string name="whats_new_core_cast_title"><annotation type="accent">Transmisikan</annotation> ke TV Anda</string>
     <string name="whats_new_core_cast_desc">Kirim musik ke Chromecast atau Google TV dari pemutar.</string>
     <string name="player_design_radio">Radio</string>
