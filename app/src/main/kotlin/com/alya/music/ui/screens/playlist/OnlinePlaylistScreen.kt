@@ -142,9 +142,10 @@ fun OnlinePlaylistScreen(
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val playlistPlaybackKey = playlist?.id?.let { "youtube-playlist:$it" }
+    val currentQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
     val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
-    val isCurrentPlaylistPlaying = isPlaying && currentSongBelongsToQueue
+    val isCurrentPlaylistPlaying = isPlaying && currentQueueKey == playlistPlaybackKey
     val dbPlaylist by viewModel.dbPlaylist.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
@@ -283,7 +284,7 @@ fun OnlinePlaylistScreen(
                                 songs = songs,
                                 isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 currentSongBelongsToQueue = currentSongBelongsToQueue,
-                                isCurrentlyPlaying = isPlaying,
+                                isCurrentlyPlaying = isCurrentlyPlaying,
                                 dbPlaylist = dbPlaylist,
                                 coroutineScope = coroutineScope,
                                 continuation = viewModel.continuation,
