@@ -434,8 +434,8 @@ fun VideoStage(
                 onVideo = { selectedMode = VideoThemeMode.VIDEO },
                 onLive = { selectedMode = VideoThemeMode.LIVE },
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 56.dp, end = 16.dp),
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp),
             )
         }
         Box(
@@ -469,38 +469,29 @@ internal fun VideoThemeModeSelector(
 ) {
     Row(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
+            .padding(4.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(
-            onClick = onSong,
-            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                contentColor = if (activeMode == VideoThemeMode.SONG) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
-            ),
-        ) {
-            Text("Song")
-        }
-        if (hasVideo) {
-            TextButton(
-                onClick = onVideo,
-                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                    contentColor = if (activeMode == VideoThemeMode.VIDEO) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
-                ),
+        @Composable
+        fun ModeChip(label: String, active: Boolean, onClick: () -> Unit) {
+            androidx.compose.material3.Surface(
+                onClick = onClick,
+                shape = RoundedCornerShape(14.dp),
+                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+                contentColor = if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.82f),
             ) {
-                Text("Video")
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                )
             }
         }
-        if (hasLive) {
-            TextButton(
-                onClick = onLive,
-                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                    contentColor = if (activeMode == VideoThemeMode.LIVE) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
-                ),
-            ) {
-                Text("Live")
-            }
-        }
+        ModeChip("Song", activeMode == VideoThemeMode.SONG, onSong)
+        if (hasVideo) ModeChip("Video", activeMode == VideoThemeMode.VIDEO, onVideo)
+        if (hasLive) ModeChip("Live", activeMode == VideoThemeMode.LIVE, onLive)
     }
 }
 
