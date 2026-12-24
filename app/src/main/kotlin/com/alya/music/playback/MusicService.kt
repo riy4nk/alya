@@ -63,7 +63,6 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
-import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -92,7 +91,6 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
@@ -356,20 +354,6 @@ class MusicService :
     private var isPausedByVolumeMute = false
 
     private var crossfadeEnabled = false
-    private val videoModeAllowedState = MutableStateFlow(true)
-    val isVideoModeAllowed = videoModeAllowedState.asStateFlow()
-    private data class VideoPlaybackRestore(
-        val mediaId: String,
-        val videoUri: String,
-        val audioUri: String?,
-        val originalMediaItem: MediaItem,
-        val originalTrackSelectionParameters: TrackSelectionParameters,
-    )
-    private var videoPlaybackRestore: VideoPlaybackRestore? = null
-    private val videoPlaybackActiveState = MutableStateFlow(false)
-    val isVideoPlaybackActive = videoPlaybackActiveState.asStateFlow()
-    private val videoPlaybackFailureState = MutableStateFlow(0L)
-    val videoPlaybackFailures = videoPlaybackFailureState.asStateFlow()
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossfadeTriggerJob: Job? = null
@@ -476,134 +460,6 @@ class MusicService :
 
     lateinit var player: ExoPlayer
         private set
-
-    /**
-     * Temporarily replace the current song stream with a muxed video+audio stream for its
-     * YouTube Music counterpart. Queue metadata and mediaId remain those of the audio song.
-     */
-    fun playVideoForCurrentSong(
-        expectedMediaId: String,
-        streamUrl: String,
-        positionMs: Long,
-        audioStreamUrl: String? = null,
-    ): Boolean {
-        if (
-            !::player.isInitialized ||
-                streamUrl.isBlank() ||
-                !videoModeAllowedState.value ||
-                crossfadeEnabled ||
-                isCrossfading ||
-                castConnectionHandler?.isCasting?.value == true ||
-                listenTogetherManager.roomState.value != null
-        ) return false
-        val currentItem = player.currentMediaItem ?: return false
-        val index = player.currentMediaItemIndex
-        if (index == C.INDEX_UNSET || currentItem.mediaId != expectedMediaId) return false
-        if (expectedMediaId in liveBroadcasts.value) return false
-
-        // A stale URL or a new attempt must not leave a temporary queue item behind.
-        if (videoPlaybackRestore != null) {
-            restoreVideoPlayback(
-                positionMs = player.currentPosition,
-                restorePosition = videoPlaybackRestore?.mediaId == currentItem.mediaId,
-            )
-        }
-
-        val originalItem = player.currentMediaItem ?: return false
-        val currentIndex = player.currentMediaItemIndex
-        if (currentIndex == C.INDEX_UNSET || originalItem.mediaId != expectedMediaId) return false
-
-        val videoUri = streamUrl
-        val audioUri = audioStreamUrl?.takeIf { it.isNotBlank() }
-        val originalTrackSelectionParameters = player.trackSelectionParameters
-        val videoItem =
-            originalItem.buildUpon()
-                .setUri(videoUri.toUri())
-                .setMimeType(MimeTypes.VIDEO_MP4)
-                // Never write a temporary, expiring video URL under the song's audio cache key.
-                .setCustomCacheKey(null)
-                .build()
-
-        videoPlaybackRestore =
-            VideoPlaybackRestore(
-                mediaId = originalItem.mediaId,
-                videoUri = videoUri,
-                audioUri = audioUri,
-                originalMediaItem = originalItem,
-                originalTrackSelectionParameters = originalTrackSelectionParameters,
-            )
-
-        val wasPlaying = player.playWhenReady
-        return runCatching {
-            // Stop the currently decoded Music source before swapping the queue item. This forces
-            // Media3 to release its old audio renderer instead of allowing a stale audio session
-            // to continue underneath the counterpart video.
-            player.playWhenReady = false
-            player.stop()
-            // Normal Music is audio-only; enable video decoding only for this temporary
-            // Song/Video item. The exact previous selection policy is restored on exit.
-            player.trackSelectionParameters =
-                originalTrackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
-                    .build()
-            player.replaceMediaItem(currentIndex, videoItem)
-            player.prepare()
-            player.seekTo(currentIndex, positionMs.coerceAtLeast(0L))
-            val activeUri = player.getMediaItemAt(currentIndex).localConfiguration?.uri?.toString()
-            check(activeUri == videoUri) { "Counterpart video URI was not installed in the active queue item" }
-            player.playWhenReady = wasPlaying
-            videoPlaybackActiveState.value = true
-            Timber.tag(TAG).i("Video cover enabled with its own A/V source for $expectedMediaId")
-            true
-        }.getOrElse { error ->
-            Timber.tag(TAG).w(error, "Could not start video cover for $expectedMediaId")
-            restoreVideoPlayback(positionMs = 0L)
-            false
-        }
-    }
-
-    /** Return to the original Music item without changing its queue identity. */
-    fun restoreMusicAfterVideo(positionMs: Long): Boolean =
-        restoreVideoPlayback(positionMs = positionMs)
-
-    /**
-     * Find our temporary item by its exact URL, not by mediaId alone. Queues may contain the same
-     * song more than once, so an id-only lookup can restore a different occurrence.
-     */
-    private fun restoreVideoPlayback(
-        positionMs: Long = 0L,
-        restorePosition: Boolean = true,
-    ): Boolean {
-        val saved = videoPlaybackRestore ?: return false
-        if (!::player.isInitialized) return false
-
-        val index =
-            (0 until player.mediaItemCount).firstOrNull { itemIndex ->
-                val item = player.getMediaItemAt(itemIndex)
-                item.mediaId == saved.mediaId &&
-                    item.localConfiguration?.uri?.toString() == saved.videoUri
-            }
-
-        val isCurrent = index != null && player.currentMediaItemIndex == index
-        val wasPlaying = isCurrent && player.playWhenReady
-        if (isCurrent) player.playWhenReady = false
-        if (index != null) player.replaceMediaItem(index, saved.originalMediaItem)
-
-        // Restore the previous Music track policy even if the temporary item has already
-        // left the queue. A later song must never inherit Video-mode decoding.
-        player.trackSelectionParameters = saved.originalTrackSelectionParameters
-        if (index != null && isCurrent) {
-            player.prepare()
-            if (restorePosition) player.seekTo(index, positionMs.coerceAtLeast(0L))
-            player.playWhenReady = wasPlaying
-        }
-
-        videoPlaybackRestore = null
-        videoPlaybackActiveState.value = false
-        Timber.tag(TAG).i("Video cover restored to Music for ${saved.mediaId}")
-        return true
-    }
-
     private var secondaryPlayer: ExoPlayer? = null
     private var fadingPlayer: ExoPlayer? = null
     private var isCrossfading = false
@@ -1702,10 +1558,6 @@ class MusicService :
         }.distinctUntilChanged()
             .collect(scope) { (enabled, duration, gapless) ->
                 crossfadeEnabled = enabled
-                videoModeAllowedState.value = !crossfadeEnabled && !isCrossfading
-                if (crossfadeEnabled && videoPlaybackRestore != null && ::player.isInitialized) {
-                    restoreMusicAfterVideo(0L)
-                }
                 crossfadeDuration = duration * 1000f // Convert to ms
                 crossfadeGapless = gapless
             }
@@ -1942,8 +1794,9 @@ class MusicService :
                 .setDeviceVolumeControlEnabled(true)
                 .build()
 
-        // Keep ordinary Music playback audio-only. Video Art temporarily enables video
-        // decoding while a YouTube Music counterpart is active.
+        // This player never shows a picture (Video Art has a player of its own), and the last
+        // backup source answers with a file that carries a small video track: without this its
+        // frames would be decoded for nothing, costing battery on every song it plays.
         player.trackSelectionParameters =
             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
 
@@ -3745,14 +3598,6 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
-        videoPlaybackRestore?.let { saved ->
-            val transitionedUri = mediaItem?.localConfiguration?.uri?.toString()
-            if (mediaItem?.mediaId != saved.mediaId || transitionedUri != saved.videoUri) {
-                // We left this temporary video item. Repair only its old queue slot; do not seek
-                // or prepare the new song that is already becoming current.
-                restoreVideoPlayback(restorePosition = false)
-            }
-        }
         noteDirection(reason)
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             countRepeat()
@@ -4433,18 +4278,6 @@ class MusicService :
 
         if (!playerInitialized.value) {
             Timber.tag(TAG).e(error, "Player error occurred but player not initialized")
-            return
-        }
-
-        val failedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        val temporaryVideo = videoPlaybackRestore
-        if (temporaryVideo != null && failedUri == temporaryVideo.videoUri) {
-            // A video stream failing must not trigger YouTube's normal music-stream retry
-            // against a temporary video URI. The original song may have a different length,
-            // so restore it from the beginning rather than reusing the video's timestamp.
-            Timber.tag(TAG).w(error, "Counterpart video failed for ${temporaryVideo.mediaId}; restoring Music")
-            restoreMusicAfterVideo(0L)
-            videoPlaybackFailureState.value = videoPlaybackFailureState.value + 1
             return
         }
 
@@ -5959,13 +5792,6 @@ class MusicService :
         // and its segments carry full addresses) and nothing worth keeping, since every second of
         // it is gone as soon as it has played.
         val broadcasts = HlsMediaSource.Factory(createNetworkDataSource())
-        // A counterpart URL is short-lived and is not the song's audio cache entry. Give it a
-        // direct network source so it can never fill or poison the persistent song cache.
-        val counterpartVideos =
-            DefaultMediaSourceFactory(
-                createNetworkDataSource(),
-                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
-            )
 
         // A song on the phone is read straight off the phone. It used to go the streams' way,
         // through both caches — copying the file into the player's cache as it played — and past
@@ -5997,7 +5823,6 @@ class MusicService :
             override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory {
                 files.setDrmSessionManagerProvider(provider)
                 broadcasts.setDrmSessionManagerProvider(provider)
-                counterpartVideos.setDrmSessionManagerProvider(provider)
                 onPhone.setDrmSessionManagerProvider(provider)
                 return this
             }
@@ -6005,34 +5830,12 @@ class MusicService :
             override fun setLoadErrorHandlingPolicy(policy: LoadErrorHandlingPolicy): MediaSource.Factory {
                 files.setLoadErrorHandlingPolicy(policy)
                 broadcasts.setLoadErrorHandlingPolicy(policy)
-                counterpartVideos.setLoadErrorHandlingPolicy(policy)
                 onPhone.setLoadErrorHandlingPolicy(policy)
                 return this
             }
 
             override fun createMediaSource(mediaItem: MediaItem): MediaSource =
                 when {
-                    videoPlaybackRestore?.videoUri == mediaItem.localConfiguration?.uri?.toString() -> {
-                        val videoSource = counterpartVideos.createMediaSource(mediaItem)
-                        val audioUri = videoPlaybackRestore?.audioUri
-                        if (audioUri == null) {
-                            videoSource
-                        } else {
-                            // YouTube adaptive streams can split picture and sound. Merge
-                            // only the two tracks resolved from the same counterpart response.
-                            val audioItem =
-                                mediaItem.buildUpon()
-                                    .setUri(audioUri.toUri())
-                                    .setMimeType("audio/mp4")
-                                    .setCustomCacheKey(null)
-                                    .build()
-                            MergingMediaSource(
-                                /* adjustPeriodTimeOffsets = */ true,
-                                videoSource,
-                                counterpartVideos.createMediaSource(audioItem),
-                            )
-                        }
-                    }
                     mediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8 ->
                         broadcasts.createMediaSource(mediaItem)
                     LocalMusic.isLocal(mediaItem.mediaId) -> onPhone.createMediaSource(mediaItem)
@@ -6420,10 +6223,6 @@ class MusicService :
             audioModeChangedListener = null
         }
         castConnectionHandler?.release()
-        // Temporary, expiring counterpart URLs must never be persisted as queue sources.
-        if (videoPlaybackRestore != null) {
-            restoreVideoPlayback(positionMs = 0L)
-        }
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }
@@ -7151,11 +6950,7 @@ class MusicService :
     }
 
     private fun performCrossfadeSwap() {
-        if (videoPlaybackRestore != null) {
-            restoreMusicAfterVideo(0L)
-        }
         isCrossfading = true
-        videoModeAllowedState.value = false
         val nextPlayer = secondaryPlayer ?: return
         val currentPlayer = player
 
@@ -7259,7 +7054,6 @@ class MusicService :
         fadingPlayer?.release()
         fadingPlayer = null
         isCrossfading = false
-        videoModeAllowedState.value = !crossfadeEnabled
         applyEffectiveVolume()
         sleepTimer?.notifySongTransition()
 
