@@ -8,7 +8,7 @@ Alya brings streaming music and your local audio library together in one app. Di
 
 - **Platform:** Android 8.0 (API 26) or newer
 - **Package:** `com.alya.music`
-- **Current source version:** `v1.31.0` (version code `31`)
+- **Current source version:** `v0.22.1` (version code `4`)
 
 ## Download
 
