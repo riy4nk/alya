@@ -454,9 +454,8 @@ fun VideoStage(
 
  
 /**
- * Song/Video switch for the Video player design. It is shown only when YouTube Music
- * supplied a playable official counterpart, just as YouTube Music hides Video when no
- * matching music video exists.
+ * Source switch for the Video player design. Song is always available; Video and Live
+ * are shown only when their matching YouTube Music sources are available and playable.
  */
 @Composable
 internal fun VideoThemeModeSelector(
