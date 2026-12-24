@@ -61,6 +61,7 @@ class PlayerConnection(
     }
 
     val service = binder.service
+    val currentQueueKey = service.currentQueueKey
     private val playerReadinessFlow = service.isPlayerReady
 
     private fun getPlayerSafe(): ExoPlayer {
@@ -258,6 +259,16 @@ class PlayerConnection(
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in playQueue")
             throw e
+        }
+    }
+
+    /** Pause or resume this playlist when its queue is already active; otherwise start it. */
+    fun playOrToggleQueue(queue: Queue) {
+        val key = queue.playbackKey
+        if (key != null && service.currentQueueKey.value == key) {
+            togglePlayPause()
+        } else {
+            playQueue(queue)
         }
     }
 
