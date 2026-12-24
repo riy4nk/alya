@@ -6027,6 +6027,7 @@ class MusicService :
                                     .setCustomCacheKey(null)
                                     .build()
                             MergingMediaSource(
+                                /* adjustPeriodTimeOffsets = */ true,
                                 videoSource,
                                 counterpartVideos.createMediaSource(audioItem),
                             )
