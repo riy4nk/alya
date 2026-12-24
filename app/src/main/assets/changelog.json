@@ -1,5 +1,12 @@
 [
   {
+    "tagName": "v0.22.1-beta",
+    "versionName": "v0.22.1-beta",
+    "releaseDate": "2026-12-24T00:00:00Z",
+    "description": "## Alya v0.22.1 Beta\n\nThis beta focuses on more consistent playlist playback controls and a cleaner player design.\n\n### Playlist Playback\n- Added a shared Play/Pause control for playlist screens.\n- Synchronized playlist button states with the active playback queue and current track.\n- Improved queue identity handling across online, liked, cached, local, and top playlist screens.\n- Improved Play/Pause behavior so the control reflects the actual playback state.\n\n### Player Design\n- Removed the Video Cover player theme and its related settings and selection UI.\n- Preserved the Full Art player theme and migrated saved Video Cover selections to Full Art.\n\n### Version & Distribution\n- Updated Alya to v0.22.1.\n- Prepared the Beta build channel with version code 4.\n\n### Beta Notes\nThis is a testing release. Playlist controls and player behavior should be tested across different playlist types and playback states. If you encounter an issue, submit a report through Settings > About > Report a problem.",
+    "isPrerelease": true
+  },
+  {
     "tagName": "v0.13.1-beta",
     "versionName": "v0.13.1-beta",
     "releaseDate": "2026-12-22T00:00:00Z",
