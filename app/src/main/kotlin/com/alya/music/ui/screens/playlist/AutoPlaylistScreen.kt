@@ -638,7 +638,7 @@ fun AutoPlaylistScreen(
                                             if (inSelectMode) {
                                                 onCheckedChange(song.id !in selection)
                                             } else if (song.song.id == mediaMetadata?.id) {
-                                                playerConnection.togglePlayPause()
+                                                if (isPlaying) playerConnection.pause() else playerConnection.play()
                                             } else {
                                                 playerConnection.playQueue(
                                                     ListQueue(
@@ -1049,6 +1049,7 @@ private fun AutoPlaylistHeader(
                             playbackKey = playlistPlaybackKey,
                         ),
                         currentSongBelongsToQueue = currentSongBelongsToQueue,
+                        isCurrentlyPlaying = isPlaying,
                     )
                 },
             )
