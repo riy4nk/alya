@@ -263,9 +263,16 @@ class PlayerConnection(
     }
 
     /** Pause or resume this playlist when its queue is already active; otherwise start it. */
-    fun playOrToggleQueue(queue: Queue) {
+    fun playOrToggleQueue(
+        queue: Queue,
+        currentSongBelongsToQueue: Boolean = false,
+    ) {
         val key = queue.playbackKey
-        if (key != null && service.currentQueueKey.value == key) {
+        // Playlist pages can be different views of the same songs (for example, two
+        // Liked pages). Queue keys alone made one page show a stale Play/Pause state.
+        // If the current track is part of this list, the button controls the real player
+        // instead of starting a second copy of the same list.
+        if (currentSongBelongsToQueue || (key != null && service.currentQueueKey.value == key)) {
             togglePlayPause()
         } else {
             playQueue(queue)
