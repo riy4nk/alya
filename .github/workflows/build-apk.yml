@@ -147,7 +147,7 @@ jobs:
 
       - name: Run debug unit tests
         if: ${{ github.event_name == 'pull_request' }}
-        run: ./gradlew --no-daemon --stacktrace :app:testFossDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace :innertube:testDebugUnitTest :app:testFossDebugUnitTest
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
