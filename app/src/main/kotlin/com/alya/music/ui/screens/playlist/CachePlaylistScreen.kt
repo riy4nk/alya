@@ -302,7 +302,7 @@ fun CachePlaylistScreen(
                                 onClick = {
                                     if (inSelectMode) {
                                         onCheckedChange(song.id !in selection)
-                                    } else if (song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
+                                    } else if (song.id == mediaMetadata?.id) {
                                         playerConnection.togglePlayPause()
                                     } else {
                                         playerConnection.playQueue(
@@ -479,9 +479,11 @@ private fun CachePlaylistHeader(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "cache:cached"
-    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
+    val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
+    val isCurrentPlaylistPlaying = isPlaying && currentSongBelongsToQueue
     
     Column(
         modifier = modifier
@@ -578,6 +580,7 @@ private fun CachePlaylistHeader(
                             items = songs.map { it.toMediaItem() },
                             playbackKey = playlistPlaybackKey,
                         ),
+                        currentSongBelongsToQueue = currentSongBelongsToQueue,
                     )
                 },
             )
