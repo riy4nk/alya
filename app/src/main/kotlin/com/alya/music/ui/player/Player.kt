@@ -3957,8 +3957,9 @@ private fun FullArtBackground(
     horizontal: Boolean = false,
 ) {
     val videoOptions = if (design == PlayerDesign.VIDEO) rememberSongVideoOptions(song) else null
+    // Keep the audio song as the primary mode; Video and Live are opt-in switches.
     var selectedMode by remember(song?.id, videoOptions?.official?.videoId, videoOptions?.live?.videoId) {
-        mutableStateOf(if (videoOptions?.official != null) VideoThemeMode.VIDEO else VideoThemeMode.SONG)
+        mutableStateOf(VideoThemeMode.SONG)
     }
     val selectedVideo =
         when (selectedMode) {
