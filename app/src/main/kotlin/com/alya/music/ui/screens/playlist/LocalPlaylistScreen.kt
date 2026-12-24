@@ -747,7 +747,7 @@ fun LocalPlaylistScreen(
                                             if (inSelectMode) {
                                                 onCheckedChange(!selection.contains(song.map.id))
                                             } else if (song.song.id == mediaMetadata?.id) {
-                                                playerConnection.togglePlayPause()
+                                                if (isPlaying) playerConnection.pause() else playerConnection.play()
                                             } else {
                                                 playerConnection.playQueue(
                                                     ListQueue(
@@ -1453,6 +1453,7 @@ fun LocalPlaylistHeader(
                             playbackKey = playlistPlaybackKey,
                         ),
                         currentSongBelongsToQueue = currentSongBelongsToQueue,
+                        isCurrentlyPlaying = isPlaying,
                     )
                 },
             )
