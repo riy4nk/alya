@@ -437,12 +437,14 @@ fun VideoArt(
         }
     }
 
-    // Leaving the Video design returns to the original Music item from its beginning. The service
-    // restores the untouched queue item, so queue metadata and the song identity remain intact.
-    DisposableEffect(playerConnection, video.videoId, currentMediaId) {
+    // Restore the original Music item when leaving Video. Keep the playhead only when both
+    // sides are time-matched; a different cut returns Music to 00:00.
+    DisposableEffect(playerConnection, video.videoId, currentMediaId, video.synced) {
         onDispose {
             if (playerConnection.service.isVideoPlaybackActive.value) {
-                playerConnection.service.restoreMusicAfterVideo(0L)
+                val restorePosition =
+                    if (video.synced) playerConnection.player.currentPosition.coerceAtLeast(0L) else 0L
+                playerConnection.service.restoreMusicAfterVideo(restorePosition)
             }
         }
     }
