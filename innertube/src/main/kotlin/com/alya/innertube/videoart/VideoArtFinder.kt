@@ -23,9 +23,6 @@ enum class VideoArtSource {
     /** YouTube Music's official music video from the song's own artist. */
     OFFICIAL,
 
-    /** A separately selectable live performance from the song's own artist. */
-    LIVE,
-
     /** Everyday YouTube, from a trusted channel, scored. */
     SCORED,
 
@@ -125,108 +122,6 @@ object VideoArtFinder {
             length = best.length,
             source = if (lyricOnly(best)) VideoArtSource.LYRIC else VideoArtSource.OFFICIAL,
             score = score(best),
-        )
-    }
-
-    /**
-     * A separately selectable live performance from YouTube Music's video results.
-     *
-     * This is deliberately stricter than a general video search: the row must be an OMV,
-     * explicitly say "live", name the song and one of its credited artists, and stay within
-     * a reasonable duration window. A festival clip, fan upload, cover, or whole concert
-     * must never be offered as the song's Live option.
-     */
-    fun pickLive(song: VideoArtSong, rows: List<MusicVideoRow>): VideoArtPick? {
-        val core = coreTitle(song.title)
-        val artists = song.artists.filter { it.isNotBlank() }
-        val maximumLength =
-            if (song.length > 0) max(song.length * 2, song.length + 240) else Int.MAX_VALUE
-
-        // Match the structured artist credit, not a substring of it. The old
-        // contains("Artist", "Different Artist") check admitted unrelated performers.
-        // YouTube Music may list several credited artists, separated by commas, &, +, or "and".
-        fun creditsSongArtist(row: MusicVideoRow): Boolean {
-            val creditedArtists =
-                row.artist.split(Regex("""\s*(?:,|&|\+|\bfeat\.?\b)\s*"""))
-                    .map(::fold)
-                    .filter { it.isNotBlank() }
-            return artists.any { artist -> fold(artist) in creditedArtists }
-        }
-
-        val candidates =
-            rows.filter { row ->
-                row.musicVideoType == OMV &&
-                    contains(core, row.title) &&
-                    "live" in words(row.title) &&
-                    creditsSongArtist(row) &&
-                    row.length in 60..maximumLength
-            }
-
-        fun score(row: MusicVideoRow): Double {
-            val distance =
-                if (song.length > 0 && row.length > 0) {
-                    min(abs(row.length - song.length) / 120.0, 4.0)
-                } else {
-                    1.0
-                }
-            return 0.7 * log10(max(row.views, 1L).toDouble()) - distance
-        }
-
-        val best = candidates.maxByOrNull(::score) ?: return null
-        return VideoArtPick(
-            videoId = best.videoId,
-            title = best.title,
-            length = best.length,
-            source = VideoArtSource.LIVE,
-            score = score(best),
-            channel = best.artist,
-        )
-    }
-
-    /**
-     * Broad fallback for the Video player. Unlike the conservative Classic-era matcher,
-     * this does not require a verified/artist-badged channel: independent uploads, topic
-     * channels and other relevant sources can be used when the title and artist fit.
-     * Obvious wrong-song edits and unrelated artist channels are still excluded.
-     */
-    fun pickAnyRelevant(song: VideoArtSong, rows: List<WebVideoRow>): VideoArtResult {
-        val core = coreTitle(song.title)
-        val length = song.length
-        val artists = song.artists.filter { it.isNotEmpty() }
-        val firsts = artists.mapNotNull { words(it).firstOrNull() }
-            .filter { it.codePointCount(0, it.length) >= 3 }
-        val kept = rows.mapIndexedNotNull { rank, row ->
-            if (!contains(core, row.title)) return@mapIndexedNotNull null
-            if (badWord(row.title, song.title) != null) return@mapIndexedNotNull null
-            if (row.length != 0 && (row.length < 30 ||
-                (length != 0 && row.length > max(length * 3, length + 600)))
-            ) return@mapIndexedNotNull null
-            val byArtist = artists.any { contains(it, row.channel) }
-            val named = artists.any { contains(it, row.title) } ||
-                firsts.any { it in words(row.title) }
-            if (!(byArtist || named)) return@mapIndexedNotNull null
-            if (row.artistBadge && !byArtist) return@mapIndexedNotNull null
-            var score = 2.5
-            if (byArtist) score += 3.0
-            if (named) score += 1.5
-            if (row.verified || row.artistBadge) score += 0.5
-            score += 0.35 * log10(max(row.views, 1L).toDouble())
-            if (length != 0 && row.length != 0) {
-                score -= min(abs(row.length - length) / 120.0, 2.0)
-            }
-            score -= 0.03 * rank
-            score to row
-        }
-        val best = kept.maxByOrNull { it.first } ?: return VideoArtResult(null)
-        return VideoArtResult(
-            VideoArtPick(
-                videoId = best.second.videoId,
-                title = best.second.title,
-                length = best.second.length,
-                source = VideoArtSource.SCORED,
-                score = best.first,
-                channel = best.second.channel,
-            ),
         )
     }
 
