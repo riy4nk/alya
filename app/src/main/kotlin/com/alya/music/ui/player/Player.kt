@@ -3964,7 +3964,8 @@ private fun FullArtBackground(
             VideoThemeMode.VIDEO -> videoOptions?.official
             VideoThemeMode.LIVE -> videoOptions?.live
         }
-    Box(modifier = modifier) {
+    val playerConnection = LocalPlayerConnection.current
+    Box(modifier = modifier.videoTrackSwipe(playerConnection, enabled = selectedVideo == null)) {
         AsyncImage(
             model = song?.thumbnailUrl,
             contentDescription = null,
@@ -3972,7 +3973,6 @@ private fun FullArtBackground(
             modifier = Modifier.fillMaxSize(),
         )
         if (design == PlayerDesign.VIDEO) {
-            val playerConnection = LocalPlayerConnection.current
             if (videoOptions != null && playerConnection != null) {
                 selectedVideo?.let { video ->
                     key(video.videoId, video.streamUrl, video.audioStreamUrl) {
