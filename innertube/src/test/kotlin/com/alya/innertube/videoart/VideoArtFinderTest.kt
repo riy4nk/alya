@@ -128,6 +128,42 @@ class VideoArtFinderTest {
     }
 
     @Test
+    fun liveOptionOnlyAcceptsTheSameSongFromItsOwnArtist() {
+        val song = VideoArtSong("Rolling in the Deep", listOf("Adele"), 229)
+        val live =
+            VideoArtFinder.pickLive(
+                song,
+                listOf(
+                    MusicVideoRow("wrongartist1", "Rolling in the Deep (Live)", "Other Singer",
+                        "MUSIC_VIDEO_TYPE_OMV", 900_000_000L, 230),
+                    MusicVideoRow("fanupload01", "Rolling in the Deep (Live)", "Adele",
+                        "MUSIC_VIDEO_TYPE_UGC", 700_000_000L, 230),
+                    MusicVideoRow("wholeconcert", "Rolling in the Deep (Live)", "Adele",
+                        "MUSIC_VIDEO_TYPE_OMV", 800_000_000L, 900),
+                    MusicVideoRow("official0001", "Rolling in the Deep (Live at Letterman)", "Adele",
+                        "MUSIC_VIDEO_TYPE_OMV", 300_000_000L, 245),
+                ),
+            )
+
+        assertEquals("official0001", live?.videoId)
+        assertEquals(VideoArtSource.LIVE, live?.source)
+    }
+
+    @Test
+    fun liveOptionIsAbsentWhenThereIsNoMatchingPerformance() {
+        val song = VideoArtSong("Song", listOf("Artist"), 200)
+        val rows =
+            listOf(
+                MusicVideoRow("official0001", "Song (Official Music Video)", "Artist",
+                    "MUSIC_VIDEO_TYPE_OMV", 10_000_000L, 200),
+                MusicVideoRow("otherartist", "Song (Live)", "Different Artist",
+                    "MUSIC_VIDEO_TYPE_OMV", 10_000_000L, 200),
+            )
+
+        assertNull(VideoArtFinder.pickLive(song, rows))
+    }
+
+    @Test
     fun scoredVideosMustBeTrustedNamedAndNearTheSongsLength() {
         val song = VideoArtSong("Song", listOf("Artist"), 200)
         fun row(id: String, title: String, channel: String, verified: Boolean = true, length: Int = 200) =
