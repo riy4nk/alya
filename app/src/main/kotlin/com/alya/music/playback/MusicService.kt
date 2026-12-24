@@ -63,6 +63,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -91,6 +92,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
@@ -359,7 +361,9 @@ class MusicService :
     private data class VideoPlaybackRestore(
         val mediaId: String,
         val videoUri: String,
+        val audioUri: String?,
         val originalMediaItem: MediaItem,
+        val originalTrackSelectionParameters: TrackSelectionParameters,
     )
     private var videoPlaybackRestore: VideoPlaybackRestore? = null
     private val videoPlaybackActiveState = MutableStateFlow(false)
@@ -479,6 +483,7 @@ class MusicService :
         expectedMediaId: String,
         streamUrl: String,
         positionMs: Long,
+        audioStreamUrl: String? = null,
     ): Boolean {
         if (
             !::player.isInitialized ||
@@ -507,6 +512,8 @@ class MusicService :
         if (currentIndex == C.INDEX_UNSET || originalItem.mediaId != expectedMediaId) return false
 
         val videoUri = streamUrl
+        val audioUri = audioStreamUrl?.takeIf { it.isNotBlank() }
+        val originalTrackSelectionParameters = player.trackSelectionParameters
         val videoItem =
             originalItem.buildUpon()
                 .setUri(videoUri.toUri())
@@ -519,7 +526,9 @@ class MusicService :
             VideoPlaybackRestore(
                 mediaId = originalItem.mediaId,
                 videoUri = videoUri,
+                audioUri = audioUri,
                 originalMediaItem = originalItem,
+                originalTrackSelectionParameters = originalTrackSelectionParameters,
             )
 
         val wasPlaying = player.playWhenReady
@@ -529,6 +538,12 @@ class MusicService :
             // to continue underneath the counterpart video.
             player.playWhenReady = false
             player.stop()
+            // Normal Music is audio-only; enable video decoding only for this temporary
+            // Song/Video item. The exact previous selection policy is restored on exit.
+            player.trackSelectionParameters =
+                originalTrackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                    .build()
             player.replaceMediaItem(currentIndex, videoItem)
             player.prepare()
             player.seekTo(currentIndex, positionMs.coerceAtLeast(0L))
@@ -567,16 +582,18 @@ class MusicService :
                     item.localConfiguration?.uri?.toString() == saved.videoUri
             }
 
-        if (index != null) {
-            val isCurrent = player.currentMediaItemIndex == index
-            val wasPlaying = player.playWhenReady
-            if (isCurrent) player.playWhenReady = false
-            player.replaceMediaItem(index, saved.originalMediaItem)
-            if (isCurrent && restorePosition) {
-                player.prepare()
-                player.seekTo(index, positionMs.coerceAtLeast(0L))
-                player.playWhenReady = wasPlaying
-            }
+        val isCurrent = index != null && player.currentMediaItemIndex == index
+        val wasPlaying = isCurrent && player.playWhenReady
+        if (isCurrent) player.playWhenReady = false
+        if (index != null) player.replaceMediaItem(index, saved.originalMediaItem)
+
+        // Restore the previous Music track policy even if the temporary item has already
+        // left the queue. A later song must never inherit Video-mode decoding.
+        player.trackSelectionParameters = saved.originalTrackSelectionParameters
+        if (index != null && isCurrent) {
+            player.prepare()
+            if (restorePosition) player.seekTo(index, positionMs.coerceAtLeast(0L))
+            player.playWhenReady = wasPlaying
         }
 
         videoPlaybackRestore = null
@@ -1923,9 +1940,8 @@ class MusicService :
                 .setDeviceVolumeControlEnabled(true)
                 .build()
 
-        // This player never shows a picture (Video Art has a player of its own), and the last
-        // backup source answers with a file that carries a small video track: without this its
-        // frames would be decoded for nothing, costing battery on every song it plays.
+        // Keep ordinary Music playback audio-only. Video Art temporarily enables video
+        // decoding while a YouTube Music counterpart is active.
         player.trackSelectionParameters =
             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
 
@@ -5993,8 +6009,26 @@ class MusicService :
 
             override fun createMediaSource(mediaItem: MediaItem): MediaSource =
                 when {
-                    videoPlaybackRestore?.videoUri == mediaItem.localConfiguration?.uri?.toString() ->
-                        counterpartVideos.createMediaSource(mediaItem)
+                    videoPlaybackRestore?.videoUri == mediaItem.localConfiguration?.uri?.toString() -> {
+                        val videoSource = counterpartVideos.createMediaSource(mediaItem)
+                        val audioUri = videoPlaybackRestore?.audioUri
+                        if (audioUri == null) {
+                            videoSource
+                        } else {
+                            // YouTube adaptive streams can split picture and sound. Merge
+                            // only the two tracks resolved from the same counterpart response.
+                            val audioItem =
+                                mediaItem.buildUpon()
+                                    .setUri(audioUri.toUri())
+                                    .setMimeType("audio/mp4")
+                                    .setCustomCacheKey(null)
+                                    .build()
+                            MergingMediaSource(
+                                videoSource,
+                                counterpartVideos.createMediaSource(audioItem),
+                            )
+                        }
+                    }
                     mediaItem.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8 ->
                         broadcasts.createMediaSource(mediaItem)
                     LocalMusic.isLocal(mediaItem.mediaId) -> onPhone.createMediaSource(mediaItem)
