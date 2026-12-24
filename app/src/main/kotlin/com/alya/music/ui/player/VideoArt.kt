@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -449,11 +450,18 @@ fun VideoStage(
     background: Color,
     modifier: Modifier = Modifier,
     showModeSelector: Boolean = false,
+    onVideoTap: (() -> Unit)? = null,
 ) {
     val options = rememberSongVideoOptions(song)
-    // Music stays primary, like YouTube Music: Video and Live are explicit choices.
+    // Video is the defining experience of this design; fall back to Live, then Song.
     var selectedMode by remember(song?.id, options?.official?.videoId, options?.live?.videoId) {
-        mutableStateOf(VideoThemeMode.SONG)
+        mutableStateOf(
+            when {
+                options?.official != null -> VideoThemeMode.VIDEO
+                options?.live != null -> VideoThemeMode.LIVE
+                else -> VideoThemeMode.SONG
+            },
+        )
     }
     val selectedVideo =
         when (selectedMode) {
@@ -461,7 +469,14 @@ fun VideoStage(
             VideoThemeMode.VIDEO -> options?.official
             VideoThemeMode.LIVE -> options?.live
         }
-    Box(modifier.clipToBounds().videoTrackSwipe(playerConnection, enabled = selectedVideo == null)) {
+    Box(
+        modifier
+            .clipToBounds()
+            .videoTrackSwipe(playerConnection, enabled = selectedVideo == null)
+            .pointerInput(onVideoTap) {
+                if (onVideoTap != null) detectTapGestures(onTap = { onVideoTap() })
+            },
+    ) {
         AsyncImage(
             model = song?.thumbnailUrl,
             contentDescription = null,
