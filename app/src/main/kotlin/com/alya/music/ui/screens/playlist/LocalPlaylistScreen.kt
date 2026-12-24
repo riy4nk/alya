@@ -748,7 +748,7 @@ fun LocalPlaylistScreen(
                                         onClick = {
                                             if (inSelectMode) {
                                                 onCheckedChange(!selection.contains(song.map.id))
-                                            } else if (song.song.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
+                                            } else if (song.song.id == mediaMetadata?.id) {
                                                 playerConnection.togglePlayPause()
                                             } else {
                                                 playerConnection.playQueue(
@@ -963,9 +963,11 @@ fun LocalPlaylistHeader(
 ) {
     val navController = LocalNavController.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "local-playlist:${playlist.playlist.id}"
-    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
+    val currentSongBelongsToQueue = songs.any { it.song.song.id == mediaMetadata?.id }
+    val isCurrentPlaylistPlaying = isPlaying && currentSongBelongsToQueue
     val context = LocalContext.current
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
@@ -1452,6 +1454,7 @@ fun LocalPlaylistHeader(
                             items = songs.map { it.song.toMediaItem() },
                             playbackKey = playlistPlaybackKey,
                         ),
+                        currentSongBelongsToQueue = currentSongBelongsToQueue,
                     )
                 },
             )
