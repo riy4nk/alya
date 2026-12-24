@@ -3864,6 +3864,10 @@ private fun FullArtPortrait(
     val video = design == PlayerDesign.VIDEO
     if (video) {
         val page = MaterialTheme.colorScheme.background
+        var fullVideo by remember(mediaMetadata?.id) { mutableStateOf(false) }
+        Box(
+            modifier = Modifier.fillMaxSize().background(page),
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -3884,6 +3888,7 @@ private fun FullArtPortrait(
                     background = page,
                     modifier = Modifier.fillMaxSize(),
                     showModeSelector = true,
+                    onVideoTap = { fullVideo = !fullVideo },
                 )
                 SeekMessage(playerSeeker, Modifier.align(Alignment.Center))
             }
@@ -3899,6 +3904,17 @@ private fun FullArtPortrait(
                 mediaMetadata?.let { controlsContent(it) }
                 Spacer(Modifier.height(18.dp))
             }
+        }
+        if (fullVideo) {
+            VideoStage(
+                song = mediaMetadata,
+                playerConnection = playerConnection,
+                background = Color.Black,
+                modifier = Modifier.fillMaxSize(),
+                showModeSelector = false,
+                onVideoTap = { fullVideo = false },
+            )
+        }
         }
 
         // On mobile data the artwork stands in for the video, and the listener is told once
@@ -3978,9 +3994,15 @@ private fun FullArtBackground(
     horizontal: Boolean = false,
 ) {
     val videoOptions = if (design == PlayerDesign.VIDEO) rememberSongVideoOptions(song) else null
-    // Keep the audio song as the primary mode; Video and Live are opt-in switches.
+    // Video is the defining experience of this design; Song is an explicit alternative.
     var selectedMode by remember(song?.id, videoOptions?.official?.videoId, videoOptions?.live?.videoId) {
-        mutableStateOf(VideoThemeMode.SONG)
+        mutableStateOf(
+            when {
+                videoOptions?.official != null -> VideoThemeMode.VIDEO
+                videoOptions?.live != null -> VideoThemeMode.LIVE
+                else -> VideoThemeMode.SONG
+            },
+        )
     }
     val selectedVideo =
         when (selectedMode) {
