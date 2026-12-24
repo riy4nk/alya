@@ -217,6 +217,23 @@ class VideoArtFinderTest {
     }
 
     @Test
+    fun fallbackAllowsRelevantUploadsFromUnverifiedChannels() {
+        val song = VideoArtSong("Treat You Better", listOf("Shawn Mendes"), 256)
+        val unverified = WebVideoRow(
+            videoId = "unverified01",
+            title = "Shawn Mendes - Treat You Better (Official Video)",
+            channel = "Music Archive",
+            artistBadge = false,
+            verified = false,
+            views = 800_000L,
+            length = 255,
+        )
+
+        val pick = VideoArtFinder.pickAnyRelevant(song, listOf(unverified)).pick
+        assertEquals("unverified01", pick?.videoId)
+    }
+
+    @Test
     fun nothingFoundShowsTheCover() {
         val song = VideoArtSong("Weightless Part 1", listOf("Marconi Union"), 487)
         val result = runBlocking { VideoArtFinder.find(song, { emptyList() }, { emptyList() }) }
