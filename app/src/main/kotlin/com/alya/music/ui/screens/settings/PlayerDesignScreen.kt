@@ -36,8 +36,6 @@ import com.alya.music.constants.PlayerBackgroundStyleKey
 import com.alya.music.ui.player.CassetteTape
 import com.alya.music.ui.player.RadioDial
 import com.alya.music.ui.player.SeekableAlbumRing
-import com.alya.music.ui.player.VideoStage
-import com.alya.music.ui.player.VideoStageShare
 import com.alya.music.ui.player.VinylTurntable
 import com.alya.music.ui.theme.PlayerColorExtractor
 import com.alya.music.constants.SliderStyle
@@ -426,7 +424,6 @@ internal fun LivePreview(design: PlayerDesign, pc: PlayerConnection?) {
             PlayerDesign.RECORD -> RecordPreview(meta, pc, textColor)
             PlayerDesign.CASSETTE -> CassettePreview(meta, pc, textColor)
             PlayerDesign.RADIO -> RadioPreview(meta, pc, textColor)
-            PlayerDesign.VIDEO -> VideoPreview(meta, pc)
         }
     }
 }
@@ -1111,43 +1108,6 @@ private fun FullArtPreview(meta: MediaMetadata?, pc: PlayerConnection?) {
             PreviewTransport(pc, Color.White)
             Spacer(Modifier.height(12.dp))
             PreviewQueuePeek(Color.White)
-        }
-    }
-}
-
-/* ---------- VIDEO ---------- */
-
-/**
- * The real thing, small: the playing song's video filling the top of the screen and fading into
- * the plain page where the controls stand.
- */
-@Composable
-private fun VideoPreview(meta: MediaMetadata?, pc: PlayerConnection?) {
-    val cs = MaterialTheme.colorScheme
-    val page = cs.background
-    val ink = cs.onBackground
-    Box(Modifier.fillMaxSize().background(page)) {
-        val stage = Modifier.fillMaxWidth().fillMaxHeight(VideoStageShare)
-        if (pc != null) {
-            VideoStage(song = meta, playerConnection = pc, background = page, modifier = stage)
-        } else {
-            PreviewArt(meta?.thumbnailUrl, RoundedCornerShape(0.dp), stage)
-        }
-        Box(Modifier.padding(16.dp)) { PreviewHeader(meta, Color.White) }
-        Column(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { PreviewTitle(meta, ink) }
-                PreviewTitleActions(pc, ink)
-            }
-            Spacer(Modifier.height(10.dp))
-            PreviewSlider(pc, cs.primary, ink.copy(alpha = 0.22f), ink)
-            Spacer(Modifier.height(10.dp))
-            PreviewTransport(pc, ink)
-            Spacer(Modifier.height(12.dp))
-            PreviewQueuePeek(ink)
         }
     }
 }
