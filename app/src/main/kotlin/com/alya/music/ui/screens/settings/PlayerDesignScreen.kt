@@ -146,10 +146,10 @@ fun PlayerDesignScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
     // Read the saved design before the first frame. The usual preference state starts on the
     // default for a frame, which showed Classic and "Apply" before jumping to the real design.
-    val storedId = remember { context.dataStore.get(PlayerDesignKey, PlayerDesign.CLASSIC.id) }
+    val storedId = remember { PlayerDesign.fromId(context.dataStore.get(PlayerDesignKey, PlayerDesign.CLASSIC.id)).id }
     val activeId by remember {
         context.dataStore.data
-            .map { it[PlayerDesignKey] ?: PlayerDesign.CLASSIC.id }
+            .map { PlayerDesign.fromId(it[PlayerDesignKey]).id }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(storedId)
     val setActiveId: (String) -> Unit = { id ->
@@ -426,7 +426,6 @@ internal fun LivePreview(design: PlayerDesign, pc: PlayerConnection?) {
             PlayerDesign.RECORD -> RecordPreview(meta, pc, textColor)
             PlayerDesign.CASSETTE -> CassettePreview(meta, pc, textColor)
             PlayerDesign.RADIO -> RadioPreview(meta, pc, textColor)
-            PlayerDesign.VIDEO -> VideoPreview(meta, pc)
         }
     }
 }
