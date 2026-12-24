@@ -183,6 +183,53 @@ object VideoArtFinder {
         )
     }
 
+    /**
+     * Broad fallback for the Video player. Unlike the conservative Classic-era matcher,
+     * this does not require a verified/artist-badged channel: independent uploads, topic
+     * channels and other relevant sources can be used when the title and artist fit.
+     * Obvious wrong-song edits and unrelated artist channels are still excluded.
+     */
+    fun pickAnyRelevant(song: VideoArtSong, rows: List<WebVideoRow>): VideoArtResult {
+        val core = coreTitle(song.title)
+        val length = song.length
+        val artists = song.artists.filter { it.isNotEmpty() }
+        val firsts = artists.mapNotNull { words(it).firstOrNull() }
+            .filter { it.codePointCount(0, it.length) >= 3 }
+        val kept = rows.mapIndexedNotNull { rank, row ->
+            if (!contains(core, row.title)) return@mapIndexedNotNull null
+            if (badWord(row.title, song.title) != null) return@mapIndexedNotNull null
+            if (row.length != 0 && (row.length < 30 ||
+                (length != 0 && row.length > max(length * 3, length + 600)))
+            ) return@mapIndexedNotNull null
+            val byArtist = artists.any { contains(it, row.channel) }
+            val named = artists.any { contains(it, row.title) } ||
+                firsts.any { it in words(row.title) }
+            if (!(byArtist || named)) return@mapIndexedNotNull null
+            if (row.artistBadge && !byArtist) return@mapIndexedNotNull null
+            var score = 2.5
+            if (byArtist) score += 3.0
+            if (named) score += 1.5
+            if (row.verified || row.artistBadge) score += 0.5
+            score += 0.35 * log10(max(row.views, 1L).toDouble())
+            if (length != 0 && row.length != 0) {
+                score -= min(abs(row.length - length) / 120.0, 2.0)
+            }
+            score -= 0.03 * rank
+            score to row
+        }
+        val best = kept.maxByOrNull { it.first } ?: return VideoArtResult(null)
+        return VideoArtResult(
+            VideoArtPick(
+                videoId = best.second.videoId,
+                title = best.second.title,
+                length = best.second.length,
+                source = VideoArtSource.SCORED,
+                score = best.first,
+                channel = best.second.channel,
+            ),
+        )
+    }
+
     /** The best everyday YouTube video among [rows] (in search order), if it scores high enough. */
     fun pickScored(song: VideoArtSong, rows: List<WebVideoRow>): VideoArtResult {
         val core = coreTitle(song.title)
