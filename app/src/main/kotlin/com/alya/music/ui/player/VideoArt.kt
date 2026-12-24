@@ -101,6 +101,7 @@ data class SongVideo(
     val streamUrl: String,
     val synced: Boolean,
     val maxHeight: Int = 720,
+    val audioStreamUrl: String? = null,
 )
 
 /** Looked up once per song and remembered, a song with no video included. */
@@ -146,8 +147,18 @@ private object SongVideos {
     private suspend fun find(song: MediaMetadata, maxHeight: Int): SongVideo? {
         // A song that is itself a video already is the picture to show, and its own sound.
         if (song.isVideoSong) {
-            val url = YTPlayerUtils.videoWithAudioStreamUrl(song.id, maxHeight = maxHeight) ?: return null
-            return SongVideo(song.id, url, synced = true, maxHeight = maxHeight)
+            val streams =
+                YTPlayerUtils.videoWithAudioStreamSources(
+                    videoId = song.id,
+                    maxHeight = maxHeight,
+                ) ?: return null
+            return SongVideo(
+                videoId = song.id,
+                streamUrl = streams.videoUrl,
+                synced = true,
+                maxHeight = maxHeight,
+                audioStreamUrl = streams.audioUrl,
+            )
         }
 
         // Use YouTube Music's native Song/Video relationship. A title/artist search can return
@@ -162,10 +173,10 @@ private object SongVideos {
                     return null
                 }
 
-        // Resolve a single progressive MP4 containing BOTH tracks from this exact video ID.
-        // If YouTube cannot supply it, keep the Music track and artwork; never mix in Music audio.
-        val url =
-            YTPlayerUtils.videoWithAudioStreamUrl(
+        // Prefer a muxed file, but also accept YouTube's separate adaptive video/audio
+        // tracks. Both tracks are resolved from this exact counterpart video ID.
+        val streams =
+            YTPlayerUtils.videoWithAudioStreamSources(
                 videoId = counterpart.videoVideoId,
                 maxHeight = maxHeight,
             ) ?: return null
@@ -175,7 +186,13 @@ private object SongVideos {
                 "(${counterpart.videoDurationSeconds}s for a ${counterpart.songDurationSeconds}s song), " +
                 "${if (synced) "time-matched" else "different cut"}",
         )
-        return SongVideo(counterpart.videoVideoId, url, synced = synced, maxHeight = maxHeight)
+        return SongVideo(
+            videoId = counterpart.videoVideoId,
+            streamUrl = streams.videoUrl,
+            synced = synced,
+            maxHeight = maxHeight,
+            audioStreamUrl = streams.audioUrl,
+        )
     }
 }
 
@@ -354,7 +371,7 @@ fun VideoStage(
             modifier = Modifier.fillMaxSize(),
         )
         video?.let {
-            key(it.streamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+            key(it.streamUrl, it.audioStreamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
         }
         Box(
             Modifier
@@ -407,28 +424,33 @@ fun VideoArt(
                 0L
             }
 
-        val streamUrl =
+        val streams =
             if (quality == ClassicVideoQuality.AUTO) {
-                video.streamUrl
+                YTPlayerUtils.VideoStreamSources(
+                    videoUrl = video.streamUrl,
+                    audioUrl = video.audioStreamUrl,
+                )
             } else {
                 withContext(Dispatchers.IO) {
-                    YTPlayerUtils.videoWithAudioStreamUrl(
+                    YTPlayerUtils.videoWithAudioStreamSources(
                         videoId = video.videoId,
-                                    targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
+                        maxHeight = video.maxHeight,
+                        targetHeight = quality.targetHeight?.coerceAtMost(video.maxHeight),
                     )
                 }
             }
 
-        if (streamUrl.isNullOrBlank()) {
-            Timber.tag("VideoArt").w("No muxed audio/video stream for ${video.videoId}; keeping Music artwork")
+        if (streams == null || streams.videoUrl.isBlank()) {
+            Timber.tag("VideoArt").w("No playable audio/video tracks for ${video.videoId}; keeping Music artwork")
             return@LaunchedEffect
         }
 
         val started =
             playerConnection.service.playVideoForCurrentSong(
                 expectedMediaId = expectedMediaId,
-                streamUrl = streamUrl,
+                streamUrl = streams.videoUrl,
                 positionMs = positionMs,
+                audioStreamUrl = streams.audioUrl,
             )
         if (started) {
             startedForVideo = true
