@@ -744,7 +744,7 @@ private fun OnlinePlaylistHeader(
                             initialContinuation = continuation,
                         ),
                         currentSongBelongsToQueue = currentSongBelongsToQueue,
-                        isCurrentlyPlaying = isPlaying,
+                        isCurrentlyPlaying = isCurrentlyPlaying,
                     )
                 }
             },
