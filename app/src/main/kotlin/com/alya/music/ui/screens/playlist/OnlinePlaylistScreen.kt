@@ -313,7 +313,7 @@ fun OnlinePlaylistScreen(
                                             if (inSelectMode) {
                                                 onCheckedChange(songItem.id !in selection)
                                             } else if (songItem.id == mediaMetadata?.id) {
-                                                playerConnection.togglePlayPause()
+                                                if (isPlaying) playerConnection.pause() else playerConnection.play()
                                             } else {
                                                 playerConnection.playQueue(
                                                     YouTubePlaylistQueue(
@@ -740,6 +740,7 @@ private fun OnlinePlaylistHeader(
                             initialContinuation = continuation,
                         ),
                         currentSongBelongsToQueue = currentSongBelongsToQueue,
+                        isCurrentlyPlaying = isPlaying,
                     )
                 }
             },
