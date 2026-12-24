@@ -397,8 +397,16 @@ fun VideoStage(
     modifier: Modifier = Modifier,
     showModeSelector: Boolean = false,
 ) {
-    val video = rememberSongVideo(song)
-    var videoModeEnabled by remember(song?.id) { mutableStateOf(true) }
+    val options = rememberSongVideoOptions(song)
+    var selectedMode by remember(song?.id, options?.official?.videoId, options?.live?.videoId) {
+        mutableStateOf(if (options?.official != null) VideoThemeMode.VIDEO else VideoThemeMode.SONG)
+    }
+    val selectedVideo =
+        when (selectedMode) {
+            VideoThemeMode.SONG -> null
+            VideoThemeMode.VIDEO -> options?.official
+            VideoThemeMode.LIVE -> options?.live
+        }
     Box(modifier.clipToBounds()) {
         AsyncImage(
             model = song?.thumbnailUrl,
@@ -406,14 +414,19 @@ fun VideoStage(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        video?.takeIf { videoModeEnabled }?.let {
-            key(it.streamUrl, it.audioStreamUrl) { VideoArt(it, playerConnection, Modifier.fillMaxSize()) }
+        selectedVideo?.let {
+            key(it.videoId, it.streamUrl, it.audioStreamUrl) {
+                VideoArt(it, playerConnection, Modifier.fillMaxSize())
+            }
         }
-        if (showModeSelector && video != null) {
+        if (showModeSelector && options != null) {
             VideoThemeModeSelector(
-                isVideoMode = videoModeEnabled,
-                onSong = { videoModeEnabled = false },
-                onVideo = { videoModeEnabled = true },
+                activeMode = selectedMode,
+                hasVideo = options.official != null,
+                hasLive = options.live != null,
+                onSong = { selectedMode = VideoThemeMode.SONG },
+                onVideo = { selectedMode = VideoThemeMode.VIDEO },
+                onLive = { selectedMode = VideoThemeMode.LIVE },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 56.dp, end = 16.dp),
@@ -441,9 +454,12 @@ fun VideoStage(
  */
 @Composable
 internal fun VideoThemeModeSelector(
-    isVideoMode: Boolean,
+    activeMode: VideoThemeMode,
+    hasVideo: Boolean,
+    hasLive: Boolean,
     onSong: () -> Unit,
     onVideo: () -> Unit,
+    onLive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -455,18 +471,30 @@ internal fun VideoThemeModeSelector(
         TextButton(
             onClick = onSong,
             colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                contentColor = if (isVideoMode) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.primary,
+                contentColor = if (activeMode == VideoThemeMode.SONG) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
             ),
         ) {
             Text("Song")
         }
-        TextButton(
-            onClick = onVideo,
-            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                contentColor = if (isVideoMode) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
-            ),
-        ) {
-            Text("Video")
+        if (hasVideo) {
+            TextButton(
+                onClick = onVideo,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    contentColor = if (activeMode == VideoThemeMode.VIDEO) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
+                ),
+            ) {
+                Text("Video")
+            }
+        }
+        if (hasLive) {
+            TextButton(
+                onClick = onLive,
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    contentColor = if (activeMode == VideoThemeMode.LIVE) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f),
+                ),
+            ) {
+                Text("Live")
+            }
         }
     }
 }
@@ -525,7 +553,7 @@ fun VideoArt(
             }
 
         val streams =
-            if (quality == ClassicVideoQuality.AUTO && !retrying) {
+            if (quality == ClassicVideoQuality.AUTO && !retrying && video.streamUrl.isNotBlank()) {
                 YTPlayerUtils.VideoStreamSources(
                     videoUrl = video.streamUrl,
                     audioUrl = video.audioStreamUrl,
