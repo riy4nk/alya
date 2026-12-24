@@ -116,11 +116,10 @@ fun TopPlaylistScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val maxSize = viewModel.top
-    val playlistPlaybackKey = "top:${songs.size}"
+    val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
+    val playlistPlaybackKey = "top:${songs?.size ?: 0}"
     val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
-
-    val songs by viewModel.topSongs.collectAsStateWithLifecycle(null)
     val mutableSongs = remember { mutableStateListOf<Song>() }
 
     val likeLength = remember(songs) {
