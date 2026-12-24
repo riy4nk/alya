@@ -223,35 +223,31 @@ private object SongVideos {
             if (pairedVideo != null) {
                 null
             } else {
-                val result =
-                    VideoArtFinder.find(
+                val query = "${song.title} ${artistNames.joinToString(" ")}".trim()
+                val rows =
+                    YouTube.videoArtWebRows(query)
+                        .onFailure { Timber.tag("VideoArt").w(it, "YouTube video fallback failed for ${song.id}") }
+                        .getOrDefault(emptyList())
+                val pick =
+                    VideoArtFinder.pickAnyRelevant(
                         song = VideoArtSong(
                             title = song.title,
                             artists = artistNames,
                             length = song.duration.coerceAtLeast(0),
                         ),
-                        musicSearch = { query ->
-                            YouTube.videoArtMusicRows(query)
-                                .onFailure { Timber.tag("VideoArt").w(it, "YouTube Music video search failed for ${song.id}") }
-                                .getOrDefault(emptyList())
-                        },
-                        webSearch = { query ->
-                            YouTube.videoArtWebRows(query)
-                                .onFailure { Timber.tag("VideoArt").w(it, "YouTube video fallback failed for ${song.id}") }
-                                .getOrDefault(emptyList())
-                        },
-                    )
+                        rows = rows,
+                    ).pick
 
-                result?.let { pick -> { pick ->
+                pick?.let { match ->
                     val streams =
                         YTPlayerUtils.videoWithAudioStreamSources(
-                            videoId = pick.videoId,
+                            videoId = match.videoId,
                             maxHeight = maxHeight,
                         )
                     streams?.let {
-                        Timber.tag("VideoArt").d("Using ${pick.source} search match ${pick.videoId} for ${song.id}")
+                        Timber.tag("VideoArt").d("Using broad search match ${match.videoId} for ${song.id}")
                         SongVideo(
-                            videoId = pick.videoId,
+                            videoId = match.videoId,
                             streamUrl = it.videoUrl,
                             synced = false,
                             maxHeight = maxHeight,
