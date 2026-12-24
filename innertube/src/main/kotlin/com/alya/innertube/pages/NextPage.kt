@@ -13,8 +13,8 @@ import com.alya.innertube.utils.parseTime
 
 /**
  * An explicit audio-track/video pair supplied by YouTube Music's watch playlist response.
- * Durations are informational; switching uses the same absolute playback timestamp rather than
- * guessing a proportional offset from unlike track lengths.
+ * The player preserves the timestamp only when both cuts have effectively the same duration.
+ * When they differ, there is no alignment map in this response, so Video starts at 00:00.
  */
 data class VideoCounterpart(
     val songVideoId: String,
@@ -23,7 +23,18 @@ data class VideoCounterpart(
     val videoVideoId: String,
     val videoTitle: String,
     val videoDurationSeconds: Int?,
-)
+) {
+    /** True only when both streams are within three seconds of the same cut. */
+    val isTimeMatched: Boolean
+        get() =
+            songDurationSeconds?.let { songLength ->
+                videoDurationSeconds?.let { videoLength ->
+                    songLength > 0 &&
+                        videoLength > 0 &&
+                        kotlin.math.abs(songLength - videoLength) <= 3
+                }
+            } == true
+}
 
 data class NextResult(
     val title: String? = null,
