@@ -284,7 +284,7 @@ fun OnlinePlaylistScreen(
                                 songs = songs,
                                 isCurrentPlaylistPlaying = isCurrentPlaylistPlaying,
                                 currentSongBelongsToQueue = currentSongBelongsToQueue,
-                                isCurrentlyPlaying = isCurrentlyPlaying,
+                                isCurrentlyPlaying = isPlaying,
                                 dbPlaylist = dbPlaylist,
                                 coroutineScope = coroutineScope,
                                 continuation = viewModel.continuation,
