@@ -116,7 +116,7 @@ fun TopPlaylistScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val maxSize = viewModel.top
-    val playlistPlaybackKey = "top:$maxSize"
+    val playlistPlaybackKey = "top:${songs.size}"
     val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val isCurrentPlaylistPlaying = isPlaying && activeQueueKey == playlistPlaybackKey
 
@@ -539,6 +539,9 @@ private fun TopPlaylistHeader(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = "top:${songs.size}"
+    val isCurrentPlaylistPlaying = playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle().value && activeQueueKey == playlistPlaybackKey
     val context = LocalContext.current
     
     Column(
