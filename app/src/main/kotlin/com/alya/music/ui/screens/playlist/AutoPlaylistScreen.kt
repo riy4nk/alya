@@ -162,7 +162,7 @@ fun AutoPlaylistScreen(
             }
 
     val songs by viewModel.likedSongs.collectAsStateWithLifecycle(null)
-    val playlistPlaybackKey = "auto:$playlist:"
+    val playlistPlaybackKey = if (viewModel.playlist == "liked" && viewModel.folder == null) "auto:liked:" else "auto:$playlist:"
 
     var isSearching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf(TextFieldValue()) }
@@ -553,6 +553,7 @@ fun AutoPlaylistScreen(
                         item(key = "playlist_header") {
                             AutoPlaylistHeader(
                                 name = playlist,
+                                playlistPlaybackKey = playlistPlaybackKey,
                                 songs = songs!!,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
@@ -894,6 +895,7 @@ private fun CoverCell(url: String, modifier: Modifier) {
 @Composable
 private fun AutoPlaylistHeader(
     name: String,
+    playlistPlaybackKey: String,
     songs: List<Song>,
     likeLength: Int,
     downloadState: Int,
@@ -905,7 +907,6 @@ private fun AutoPlaylistHeader(
     val playerConnection = LocalPlayerConnection.current ?: return
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
-    val playlistPlaybackKey = "auto:$name:"
     val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
     val currentQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val isCurrentPlaylistPlaying = isPlaying && currentQueueKey == playlistPlaybackKey
