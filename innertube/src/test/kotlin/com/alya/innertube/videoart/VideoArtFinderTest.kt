@@ -128,6 +128,16 @@ class VideoArtFinderTest {
     }
 
     @Test
+    fun liveOptionFindsAdeleLiveOnLettermanFromTheRecordedYouTubeMusicRows() {
+        val sample = VideoArtSamples.rollingInTheDeep
+        val live = VideoArtFinder.pickLive(sample.song, sample.music)
+
+        assertEquals("kkFmaCTRb6w", live?.videoId)
+        assertEquals(VideoArtSource.LIVE, live?.source)
+        assertEquals("Adele", live?.channel)
+    }
+
+    @Test
     fun liveOptionOnlyAcceptsTheSameSongFromItsOwnArtist() {
         val song = VideoArtSong("Rolling in the Deep", listOf("Adele"), 229)
         val live =
