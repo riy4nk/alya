@@ -194,9 +194,9 @@ private object SongVideos {
                     ?.takeIf { it.songVideoId == song.id }
             }
         val officialVideoId = if (song.isVideoSong) song.id else counterpart?.videoVideoId
-        val official =
+        val pairedVideo =
             officialVideoId?.let { videoId ->
-                // Official and Live always use the selected video's own tracks.
+                // Prefer YouTube Music's explicit Song/Video pair when it is playable.
                 val streams =
                     YTPlayerUtils.videoWithAudioStreamSources(
                         videoId = videoId,
@@ -212,6 +212,54 @@ private object SongVideos {
                     )
                 }
             }
+
+        // A normal YouTube Music track is not guaranteed to have a native Song/Video pair.
+        // Search by title, credited artist and duration as a fallback, first in YouTube Music's
+        // Videos filter and then on regular YouTube through the existing trusted-channel scorer.
+        // The finder rejects covers, unrelated uploads and Live rows here; Live remains a
+        // separate explicit choice below. Search matches are not time-synchronised to the song.
+        val discoveredVideo =
+            if (pairedVideo != null) {
+                null
+            } else {
+                val result =
+                    VideoArtFinder.find(
+                        song = VideoArtSong(
+                            title = song.title,
+                            artists = artistNames,
+                            length = song.duration.coerceAtLeast(0),
+                        ),
+                        musicSearch = { query ->
+                            YouTube.videoArtMusicRows(query)
+                                .onFailure { Timber.tag("VideoArt").w(it, "YouTube Music video search failed for ${song.id}") }
+                                .getOrDefault(emptyList())
+                        },
+                        webSearch = { query ->
+                            YouTube.videoArtWebRows(query)
+                                .onFailure { Timber.tag("VideoArt").w(it, "YouTube video fallback failed for ${song.id}") }
+                                .getOrDefault(emptyList())
+                        },
+                    ).pick
+
+                result?.let { pick ->
+                    val streams =
+                        YTPlayerUtils.videoWithAudioStreamSources(
+                            videoId = pick.videoId,
+                            maxHeight = maxHeight,
+                        )
+                    streams?.let {
+                        Timber.tag("VideoArt").d("Using ${pick.source} search match ${pick.videoId} for ${song.id}")
+                        SongVideo(
+                            videoId = pick.videoId,
+                            streamUrl = it.videoUrl,
+                            synced = false,
+                            maxHeight = maxHeight,
+                            audioStreamUrl = it.audioUrl,
+                        )
+                    }
+                }
+            }
+        val official = pairedVideo ?: discoveredVideo
 
         val live =
             livePick
