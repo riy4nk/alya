@@ -139,10 +139,12 @@ fun OnlinePlaylistScreen(
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val activeQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
 
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
+    val playlistPlaybackKey = playlist?.id?.let { "youtube-playlist:$it" }
     val songs by viewModel.playlistSongs.collectAsStateWithLifecycle()
-    val isCurrentPlaylistPlaying = isPlaying && songs.any { it.id == mediaMetadata?.id }
+    val isCurrentPlaylistPlaying = isPlaying && playlistPlaybackKey != null && activeQueueKey == playlistPlaybackKey
     val dbPlaylist by viewModel.dbPlaylist.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
@@ -310,7 +312,7 @@ fun OnlinePlaylistScreen(
                                         onClick = {
                                             if (inSelectMode) {
                                                 onCheckedChange(songItem.id !in selection)
-                                            } else if (songItem.id == mediaMetadata?.id) {
+                                            } else if (songItem.id == mediaMetadata?.id && activeQueueKey == playlistPlaybackKey) {
                                                 playerConnection.togglePlayPause()
                                             } else {
                                                 playerConnection.playQueue(
@@ -728,11 +730,8 @@ private fun OnlinePlaylistHeader(
                 }
             },
             onPlay = {
-                if (!isListenTogetherGuest && songs.isNotEmpty()) {
-                    if (isCurrentPlaylistPlaying) {
-                        playerConnection.pause()
-                    } else {
-                        playerConnection.playQueue(
+                if (!isListenTogetherGuest && songs.isNotEmpty() && playlist != null) {
+                    playerConnection.playOrToggleQueue(
                         YouTubePlaylistQueue(
                             playlistId = playlist.id,
                             playlistTitle = playlist.title,
@@ -740,7 +739,6 @@ private fun OnlinePlaylistHeader(
                             initialContinuation = continuation,
                         ),
                     )
-                    }
                 }
             },
             isPlaying = isCurrentPlaylistPlaying,
@@ -752,10 +750,10 @@ private fun OnlinePlaylistHeader(
                         if (!isListenTogetherGuest) {
                             val endpoint = playlist.shuffleEndpoint
                             if (endpoint != null) {
-                                playerConnection.playQueue(YouTubeQueue(endpoint))
+                                playerConnection.playQueue(YouTubeQueue(endpoint, playbackKey = playlistPlaybackKey))
                             } else {
                                 playerConnection.playQueue(
-                                    ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() }),
+                                    ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() }, playbackKey = playlistPlaybackKey),
                                 )
                             }
                         }
