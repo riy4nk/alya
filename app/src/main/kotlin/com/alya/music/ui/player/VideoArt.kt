@@ -67,9 +67,6 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocator
 import coil3.compose.AsyncImage
 import com.alya.innertube.YouTube
-import com.alya.innertube.videoart.VideoArtFinder
-import com.alya.innertube.videoart.VideoArtSong
-import com.alya.innertube.videoart.VideoArtText
 import com.alya.music.R
 import com.alya.music.constants.VideoOnMobileKey
 import com.alya.music.models.MediaMetadata
@@ -163,45 +160,32 @@ private object SongVideos {
             return SongVideo(song.id, url, synced = true, maxHeight = maxHeight)
         }
 
-        // Otherwise the song's own music video — a fan upload, a live show or a lyric video is not
-        // the song's picture. YouTube Music's official videos first, then everyday YouTube, then
-        // the artist's own lyric video as a last resort (VideoArtFinder has the rules).
-        if (song.title.isBlank()) return null
-        val length = song.duration.coerceAtLeast(0)
-        val found =
-            VideoArtFinder.find(
-                VideoArtSong(
-                    title = song.title,
-                    artists = VideoArtText.splitArtists(song.artists.map { it.name }),
-                    length = length,
-                ),
-                // No answer from YouTube Music may only mean the connection dropped: that is "no
-                // video" for now, and asked again soon.
-                musicSearch = { query -> YouTube.videoArtMusicRows(query).getOrThrow() },
-                // Everyday YouTube failing still leaves the lyric video YouTube Music found.
-                webSearch = { query ->
-                    YouTube.videoArtWebRows(query).getOrElse { e ->
-                        Timber.tag("VideoArt").w(e, "everyday YouTube search failed for ${song.id}")
-                        emptyList()
-                    }
-                },
-                musicCandidates = CANDIDATES,
-                webCandidates = WEB_CANDIDATES,
-            )
-        val pick =
-            found.pick ?: run {
-                Timber.tag("VideoArt").d("no video for ${song.id}: ${found.notes.joinToString("; ")}")
-                return null
-            }
-        // The same cut as the song follows it in step; a different cut — a longer opening, a
-        // shorter edit — runs on its own.
-        val synced = length > 0 && pick.length > 0 && abs(pick.length - length) <= SAME_CUT_SECONDS
-        val url = YTPlayerUtils.videoWithAudioStreamUrl(pick.videoId, maxHeight = maxHeight) ?: return null
+        // Use YouTube Music's native Song/Video relationship. A title/artist search can return
+        // another performance or upload by the same artist; it is not proof of a counterpart.
+        val counterpart =
+            YouTube.videoCounterpart(song.id)
+                .onFailure { Timber.tag("VideoArt").w(it, "Could not resolve Song/Video pair for ${song.id}") }
+                .getOrNull()
+                ?.takeIf { it.songVideoId == song.id }
+                ?: run {
+                    Timber.tag("VideoArt").d("no official Song/Video counterpart for ${song.id}")
+                    return null
+                }
+
+        // Resolve a single progressive MP4 containing BOTH tracks from this exact video ID.
+        // If YouTube cannot supply it, keep the Music track and artwork; never mix in Music audio.
+        val url =
+            YTPlayerUtils.videoWithAudioStreamUrl(
+                videoId = counterpart.videoVideoId,
+                maxHeight = maxHeight,
+            ) ?: return null
+        val synced = counterpart.isTimeMatched
         Timber.tag("VideoArt").d(
-            "video for ${song.id}: ${pick.videoId} via ${pick.source.name.lowercase()} " +
-                "(${pick.length}s for a ${song.duration}s song), ${if (synced) "in step" else "on its own"}",
+            "official Song/Video pair for ${song.id}: ${counterpart.videoVideoId} " +
+                "(${counterpart.videoDurationSeconds}s for a ${counterpart.songDurationSeconds}s song), " +
+                "${if (synced) "time-matched" else "different cut"}",
         )
-        return SongVideo(pick.videoId, url, synced = synced, maxHeight = maxHeight)
+        return SongVideo(counterpart.videoVideoId, url, synced = synced, maxHeight = maxHeight)
     }
 }
 
@@ -422,10 +406,12 @@ fun VideoArt(
     LaunchedEffect(video.videoId, currentMediaId, quality, videoModeAllowed) {
         if (!videoModeAllowed) return@LaunchedEffect
         val expectedMediaId = currentMediaId ?: return@LaunchedEffect
-        // The first Music → Video change always begins at 00:00. A quality change on the same
-        // video keeps its current position instead of restarting the viewer's progress.
+        // Keep the Music timestamp only for a time-matched Song/Video pair. A different
+        // cut starts at 00:00; changing quality on an already-playing video keeps its position.
         val positionMs =
             if (startedForVideo && serviceVideoActive) {
+                playerConnection.player.currentPosition.coerceAtLeast(0L)
+            } else if (video.synced) {
                 playerConnection.player.currentPosition.coerceAtLeast(0L)
             } else {
                 0L
