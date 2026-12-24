@@ -275,16 +275,17 @@ fun ClassicVideoSettingsControls(
 
     Row(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 4.dp),
+            .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
             TextButton(
                 onClick = { qualityMenuExpanded = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 2.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-            ) { Text(quality.label) }
+            ) { Text(quality.label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium) }
             DropdownMenu(
                 expanded = qualityMenuExpanded,
                 onDismissRequest = { qualityMenuExpanded = false },
@@ -303,8 +304,9 @@ fun ClassicVideoSettingsControls(
         Box {
             TextButton(
                 onClick = { scalingMenuExpanded = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 2.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-            ) { Text(scaling.label) }
+            ) { Text(scaling.label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium) }
             DropdownMenu(
                 expanded = scalingMenuExpanded,
                 onDismissRequest = { scalingMenuExpanded = false },
