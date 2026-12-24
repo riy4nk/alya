@@ -266,13 +266,16 @@ class PlayerConnection(
     fun playOrToggleQueue(
         queue: Queue,
         currentSongBelongsToQueue: Boolean = false,
+        isCurrentlyPlaying: Boolean? = null,
     ) {
         val key = queue.playbackKey
         // Playlist pages can be different views of the same songs (for example, two
         // Liked pages). Queue keys alone made one page show a stale Play/Pause state.
-        // If the current track is part of this list, the button controls the real player
-        // instead of starting a second copy of the same list.
-        if (currentSongBelongsToQueue || (key != null && service.currentQueueKey.value == key)) {
+        // If the current track is part of this list, control the real player explicitly:
+        // this avoids a UI click merely flipping an icon while playback keeps running.
+        if (currentSongBelongsToQueue) {
+            if (isCurrentlyPlaying == true) pause() else play()
+        } else if (key != null && service.currentQueueKey.value == key) {
             togglePlayPause()
         } else {
             playQueue(queue)
