@@ -368,6 +368,8 @@ class MusicService :
     private var videoPlaybackRestore: VideoPlaybackRestore? = null
     private val videoPlaybackActiveState = MutableStateFlow(false)
     val isVideoPlaybackActive = videoPlaybackActiveState.asStateFlow()
+    private val videoPlaybackFailureState = MutableStateFlow(0L)
+    val videoPlaybackFailures = videoPlaybackFailureState.asStateFlow()
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossfadeTriggerJob: Job? = null
@@ -4442,6 +4444,7 @@ class MusicService :
             // so restore it from the beginning rather than reusing the video's timestamp.
             Timber.tag(TAG).w(error, "Counterpart video failed for ${temporaryVideo.mediaId}; restoring Music")
             restoreMusicAfterVideo(0L)
+            videoPlaybackFailureState.value = videoPlaybackFailureState.value + 1
             return
         }
 
