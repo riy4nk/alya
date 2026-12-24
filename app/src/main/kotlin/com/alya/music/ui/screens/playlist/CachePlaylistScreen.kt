@@ -480,6 +480,7 @@ private fun CachePlaylistHeader(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "cache:cached"
+    val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
     val currentQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val isCurrentPlaylistPlaying = isPlaying && currentQueueKey == playlistPlaybackKey
     
