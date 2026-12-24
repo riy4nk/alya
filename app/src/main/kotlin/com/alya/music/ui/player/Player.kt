@@ -3954,7 +3954,16 @@ private fun FullArtBackground(
     // instead of towards the bottom.
     horizontal: Boolean = false,
 ) {
-    var videoModeEnabled by remember(song?.id) { mutableStateOf(true) }
+    val videoOptions = if (design == PlayerDesign.VIDEO) rememberSongVideoOptions(song) else null
+    var selectedMode by remember(song?.id, videoOptions?.official?.videoId, videoOptions?.live?.videoId) {
+        mutableStateOf(if (videoOptions?.official != null) VideoThemeMode.VIDEO else VideoThemeMode.SONG)
+    }
+    val selectedVideo =
+        when (selectedMode) {
+            VideoThemeMode.SONG -> null
+            VideoThemeMode.VIDEO -> videoOptions?.official
+            VideoThemeMode.LIVE -> videoOptions?.live
+        }
     Box(modifier = modifier) {
         AsyncImage(
             model = song?.thumbnailUrl,
@@ -3963,18 +3972,20 @@ private fun FullArtBackground(
             modifier = Modifier.fillMaxSize(),
         )
         if (design == PlayerDesign.VIDEO) {
-            val video = rememberSongVideo(song)
             val playerConnection = LocalPlayerConnection.current
-            if (video != null && playerConnection != null) {
-                if (videoModeEnabled) {
-                    key(video.streamUrl, video.audioStreamUrl) {
+            if (videoOptions != null && playerConnection != null) {
+                selectedVideo?.let { video ->
+                    key(video.videoId, video.streamUrl, video.audioStreamUrl) {
                         VideoArt(video, playerConnection, Modifier.fillMaxSize())
                     }
                 }
                 VideoThemeModeSelector(
-                    isVideoMode = videoModeEnabled,
-                    onSong = { videoModeEnabled = false },
-                    onVideo = { videoModeEnabled = true },
+                    activeMode = selectedMode,
+                    hasVideo = videoOptions.official != null,
+                    hasLive = videoOptions.live != null,
+                    onSong = { selectedMode = VideoThemeMode.SONG },
+                    onVideo = { selectedMode = VideoThemeMode.VIDEO },
+                    onLive = { selectedMode = VideoThemeMode.LIVE },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 56.dp, end = 16.dp),
