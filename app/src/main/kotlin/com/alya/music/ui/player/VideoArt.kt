@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -46,8 +47,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -407,7 +413,7 @@ fun VideoStage(
             VideoThemeMode.VIDEO -> options?.official
             VideoThemeMode.LIVE -> options?.live
         }
-    Box(modifier.clipToBounds()) {
+    Box(modifier.clipToBounds().videoTrackSwipe(playerConnection, enabled = selectedVideo == null)) {
         AsyncImage(
             model = song?.thumbnailUrl,
             contentDescription = null,
@@ -496,6 +502,43 @@ internal fun VideoThemeModeSelector(
                 Text("Live")
             }
         }
+    }
+}
+
+/**
+ * Horizontal swipes change tracks while Song mode is selected (there is no video surface
+ * to handle the gesture). When Video or Live is visible, its own video-surface gesture
+ * handles swipes and pinch-to-zoom.
+ */
+@Composable
+internal fun Modifier.videoTrackSwipe(
+    playerConnection: PlayerConnection?,
+    enabled: Boolean,
+): Modifier {
+    if (playerConnection == null) return this
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(LocalDensity.current) { 72.dp.toPx() }
+    return pointerInput(playerConnection, enabled, isRtl, threshold) {
+        if (!enabled) return@pointerInput
+        var horizontalDrag = 0f
+        detectHorizontalDragGestures(
+            onHorizontalDrag = { change, dragAmount ->
+                horizontalDrag += dragAmount
+                change.consume()
+            },
+            onDragEnd = {
+                if (kotlin.math.abs(horizontalDrag) >= threshold) {
+                    val towardNext = (horizontalDrag < 0f) xor isRtl
+                    if (towardNext) {
+                        playerConnection.player.seekToNext()
+                    } else {
+                        playerConnection.player.seekToPreviousMediaItem()
+                    }
+                }
+                horizontalDrag = 0f
+            },
+            onDragCancel = { horizontalDrag = 0f },
+        )
     }
 }
 
