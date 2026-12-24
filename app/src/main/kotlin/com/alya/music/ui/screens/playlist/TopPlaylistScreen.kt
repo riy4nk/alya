@@ -539,6 +539,7 @@ private fun TopPlaylistHeader(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val playlistPlaybackKey = "top:${songs.size}"
+    val currentSongBelongsToQueue = songs.any { it.id == mediaMetadata?.id }
     val currentQueueKey by playerConnection.currentQueueKey.collectAsStateWithLifecycle()
     val isCurrentPlaylistPlaying = isPlaying && currentQueueKey == playlistPlaybackKey
     val context = LocalContext.current
