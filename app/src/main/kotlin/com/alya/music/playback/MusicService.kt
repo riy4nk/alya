@@ -403,7 +403,12 @@ class MusicService :
 
     private lateinit var audioQuality: com.alya.music.constants.AudioQuality
 
+    val currentQueueKey = MutableStateFlow<String?>(null)
     private var currentQueue: Queue = EmptyQueue
+        set(value) {
+            field = value
+            currentQueueKey.value = value.playbackKey
+        }
     var queueTitle: String? = null
 
     val currentMediaMetadata = MutableStateFlow<com.alya.music.models.MediaMetadata?>(null)
@@ -6482,6 +6487,7 @@ class MusicService :
                 ListQueue(
                     title = playlistName,
                     items = songs.map { it.song.toMediaItem() },
+                    playbackKey = "local-playlist:$targetId",
                 )
             }
 
@@ -6493,6 +6499,7 @@ class MusicService :
                     ListQueue(
                         title = cachedPlaylist?.playlist?.name ?: targetTitle,
                         items = cachedSongs.map { it.song.toMediaItem() },
+                        playbackKey = "youtube-playlist:$targetId",
                     )
                 } else {
                     YouTubePlaylistQueue(
@@ -6509,6 +6516,7 @@ class MusicService :
                 ListQueue(
                     title = getString(R.string.liked_songs),
                     items = (if (shuffled) songs.shuffled() else songs).map { it.toMediaItem() },
+                    playbackKey = "auto:liked:",
                 )
             }
 
@@ -6518,6 +6526,7 @@ class MusicService :
                 ListQueue(
                     title = getString(R.string.downloaded_songs),
                     items = songs.map { it.toMediaItem() },
+                    playbackKey = "auto:downloaded:",
                 )
             }
 
@@ -6528,6 +6537,7 @@ class MusicService :
                 ListQueue(
                     title = getString(R.string.my_top),
                     items = songs.map { it.toMediaItem() },
+                    playbackKey = "top:$limit",
                 )
             }
 
